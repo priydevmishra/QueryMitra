@@ -85,6 +85,10 @@ class AskIT {
         return JSON.writeValueAsString(Map.of("ok", false, "problems", List.of(problem)));
     }
 
+    static String chart(String kind, String spec) {
+        return JSON.writeValueAsString(Map.of("kind", kind, "reason", "Because", "spec", spec));
+    }
+
     // ---- Sending a question ----------------------------------------------------------------
 
     String ask(String question) throws Exception {
@@ -137,12 +141,13 @@ class AskIT {
         // First query fails at MySQL, so more LLM calls follow. None may contain data from the
         // database, such as a customer's email address.
         LLM.reply(sql("SELECT email, nope FROM customers")).reply(verdictOk())
-                .reply(sql("SELECT email FROM customers LIMIT 3")).reply(verdictOk());
+                .reply(sql("SELECT email FROM customers LIMIT 3")).reply(verdictOk())
+                .reply(chart("TABLE", ""));
 
         String stream = ask("Show three customer emails");
 
         assertThat(stream).contains("@example.com"); // the browser gets the rows...
-        assertThat(LLM.requests()).hasSize(4);
+        assertThat(LLM.requests()).hasSize(5); // writer, verifier, writer, verifier, chart
         for (FakeLlmServer.Recorded call : LLM.requests()) {
             assertThat(call.body()).doesNotContain("@example.com"); // ...the LLM never does
         }
@@ -239,6 +244,48 @@ class AskIT {
                 Map.of("question", "Which customers?", "answer", "All of them")));
 
         assertThat(stream).contains("event:failure").contains("still unclear").doesNotContain("event:clarification");
+    }
+
+    // ---- Phase 4: Charts -------------------------------------------------------------------
+
+    static final String BAR = "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"status\",\"type\":\"nominal\"},"
+            + "\"y\":{\"field\":\"n\",\"type\":\"quantitative\"}}}";
+
+    @Test
+    void chartAgentSeesOnlyColumnsAndRowCount() throws Exception {
+        LLM.reply(sql("SELECT status, COUNT(*) AS n FROM orders GROUP BY status")).reply(verdictOk())
+                .reply(chart("CHART", BAR));
+
+        String stream = ask("Orders per status");
+
+        assertThat(stream).contains("event:chart").contains("\"kind\":\"CHART\"").contains("\"mark\":\"bar\"");
+        String chartCall = LLM.requests().get(2).body();
+        assertThat(chartCall).contains("\"model\":\"grok-4.3\"").contains("status (TEXT)").contains("n (NUMBER)")
+                .contains("Row count: 5");
+        assertThat(chartCall).doesNotContain("delivered").doesNotContain("shipped"); // no values
+    }
+
+    @Test
+    void unsafeChartFallsBackToTheTable() throws Exception {
+        String stealing = "{\"data\":{\"url\":\"https://evil.example/x.json\"},\"mark\":\"bar\","
+                + "\"encoding\":{\"x\":{\"field\":\"status\",\"type\":\"nominal\"}}}";
+        LLM.reply(sql("SELECT status, COUNT(*) AS n FROM orders GROUP BY status")).reply(verdictOk())
+                .reply(chart("CHART", stealing)).reply(chart("CHART", stealing));
+
+        String stream = ask("Orders per status");
+
+        assertThat(stream).contains("event:result").contains("\"kind\":\"TABLE\"").doesNotContain("evil.example\"}");
+        assertThat(LLM.requests().get(3).body()).contains("previous spec was rejected");
+    }
+
+    @Test
+    void singleValueIsShownAsANumberWithoutAskingTheModel() throws Exception {
+        LLM.reply(sql("SELECT COUNT(*) AS n FROM orders")).reply(verdictOk());
+
+        String stream = ask("How many orders?");
+
+        assertThat(stream).contains("\"kind\":\"NUMBER\"");
+        assertThat(LLM.requests()).hasSize(2); // no chart call
     }
 
     // ---- Request checks --------------------------------------------------------------------

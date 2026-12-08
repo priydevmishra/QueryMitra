@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
+    chunkSizeWarningLimit: 2000, // Vega is large; this is a local app, so one bundle is fine
     // Spring Boot serves these files, so the UI and the API share one origin (no CORS needed).
     outDir: '../backend/src/main/resources/static',
     emptyOutDir: true,

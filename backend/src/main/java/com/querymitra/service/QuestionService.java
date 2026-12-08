@@ -1,9 +1,12 @@
 package com.querymitra.service;
 
+import com.querymitra.agent.ChartAnswer;
+import com.querymitra.agent.ChartDesigner;
 import com.querymitra.agent.SqlWriter;
 import com.querymitra.agent.Verdict;
 import com.querymitra.agent.Verifier;
 import com.querymitra.agent.WriterAnswer;
+import com.querymitra.chart.ChartSpecValidator;
 import com.querymitra.config.AiSettings;
 import com.querymitra.config.DbSettings;
 import com.querymitra.schema.SchemaInfo;
@@ -30,6 +33,7 @@ import org.springframework.stereotype.Service;
  *   <li>Java validator checks the query
  *   <li>Verifier agent checks joins, filters, date ranges and double counting
  *   <li>run it with a timeout
+ *   <li>Chart Agent picks a chart, a single number or the table
  * </ol>
  * If validation, verification or running fails, the problem goes back to the SQL Writer.
  * At most 2 retries, then an honest failure message.
@@ -49,15 +53,17 @@ public class QuestionService {
     private final SqlWriter writer;
     private final Verifier verifier;
     private final QueryRunner runner;
+    private final ChartDesigner chartDesigner;
     private final DbSettings db;
     private final AiSettings ai;
 
     public QuestionService(StartupCheck startup, SqlWriter writer, Verifier verifier, QueryRunner runner,
-                           DbSettings db, AiSettings ai) {
+                           ChartDesigner chartDesigner, DbSettings db, AiSettings ai) {
         this.startup = startup;
         this.writer = writer;
         this.verifier = verifier;
         this.runner = runner;
+        this.chartDesigner = chartDesigner;
         this.db = db;
         this.ai = ai;
     }
@@ -185,6 +191,7 @@ public class QuestionService {
                         result.rowCount() + " rows in " + result.elapsedMs() + " ms"
                                 + (result.truncated() ? " (row limit reached)" : "")));
                 events.accept(new AskEvent.Result(question, safeSql, assumptions, result));
+                events.accept(chooseChart(question, result, events));
                 return;
             } catch (QueryRunner.QueryFailedException e) {
                 lastProblem = e.getMessage();
@@ -199,6 +206,46 @@ public class QuestionService {
         events.accept(new AskEvent.Failure("I couldn't write a correct, working query for this question after "
                 + (MAX_RETRIES + 1) + " attempts. Last problem: " + lastProblem
                 + " Try rephrasing the question or naming the tables or columns you mean.", lastSql));
+    }
+
+    /**
+     * Step 6: how to show the result. Simple cases are decided in Java without calling the model.
+     * The Chart Agent sees only column names, kinds and the row count. A chart problem never fails
+     * the answer: we fall back to the table.
+     */
+    AskEvent.Chart chooseChart(String question, QueryResult result, Consumer<AskEvent> events) {
+        if (result.rowCount() == 0) {
+            return new AskEvent.Chart("TABLE", "There are no rows to chart.", null);
+        }
+        if (result.rowCount() == 1 && result.columns().size() == 1) {
+            return new AskEvent.Chart("NUMBER", "The answer is a single value.", null);
+        }
+        events.accept(step("chart", "Choosing a chart", AskEvent.Step.RUNNING, null));
+        String problem = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            ChartAnswer answer;
+            try {
+                answer = chartDesigner.design(
+                        new ChartDesigner.Request(question, result.columns(), result.rowCount(), problem));
+            } catch (RuntimeException e) {
+                log.warn("Chart Agent call failed", e);
+                events.accept(step("chart", "Choosing a chart", AskEvent.Step.FAILED, e.getMessage()));
+                return new AskEvent.Chart("TABLE", "The chart step failed, so here is the table.", null);
+            }
+            if (answer.kind() != ChartAnswer.Kind.CHART) {
+                events.accept(step("chart", "Choosing a chart", AskEvent.Step.DONE, answer.reason()));
+                return new AskEvent.Chart(answer.kind().name(), answer.reason(), null);
+            }
+            try {
+                var spec = ChartSpecValidator.validate(answer.spec(), result.columns());
+                events.accept(step("chart", "Choosing a chart", AskEvent.Step.DONE, answer.reason()));
+                return new AskEvent.Chart("CHART", answer.reason(), spec);
+            } catch (ChartSpecValidator.InvalidChartException e) {
+                problem = e.getMessage();
+            }
+        }
+        events.accept(step("chart", "Choosing a chart", AskEvent.Step.FAILED, "Rejected chart spec: " + problem));
+        return new AskEvent.Chart("TABLE", "The suggested chart wasn't safe to show, so here is the table.", null);
     }
 
     private static AskEvent.Step step(String id, String label, String status, String detail) {

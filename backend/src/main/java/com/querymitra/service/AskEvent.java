@@ -2,6 +2,7 @@ package com.querymitra.service;
 
 import com.querymitra.sql.QueryResult;
 import java.util.List;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Events streamed to the browser while a question is answered (Server-Sent Events).
@@ -28,6 +29,17 @@ public sealed interface AskEvent {
         @Override
         public String type() {
             return "result";
+        }
+    }
+
+    /**
+     * How to show the result: a Vega-Lite chart (spec without data; the browser adds the rows),
+     * a single big number, or just the table.
+     */
+    record Chart(String kind, String reason, JsonNode spec) implements AskEvent {
+        @Override
+        public String type() {
+            return "chart";
         }
     }
 

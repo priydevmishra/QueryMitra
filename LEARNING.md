@@ -289,3 +289,57 @@ use a different model for either.
 `LlmCall.entity(...)` is the one place that calls the model: system text and user text in, a Java record out,
 with native structured output and schema validation. Each agent is a small class that builds its prompt and
 calls it. No agent framework.
+
+## Phase 4: charts
+
+### What was built
+
+- `ChartAgent` (grok-4.3, `QM_CHART_MODEL`) returns `ChartAnswer`: `CHART` with a Vega-Lite spec, `NUMBER`, or
+  `TABLE`, plus a short reason.
+- `ChartSpecValidator` checks the spec in Java with allowlists: only `mark`, `encoding`, `title`,
+  `description`; known marks, channels, types, aggregates and time units; every `field` must be a result
+  column; no URL anywhere; no `data`, `transform`, `params`, `config`, expressions, `href`, `url` or images.
+- `QuestionService.chooseChart` skips the model for 0 rows (table) and a single value (big number), gives the
+  model two tries, and falls back to the table if both specs fail the check.
+- The UI adds the rows to the spec in the browser (`chart.js`), draws it with vega-embed using a loader that
+  refuses every file or URL, and shows "Show chart spec".
+
+### Data flow for the chart
+
+1. The query has run and the table is already on screen (the `result` event).
+2. Java sends the Chart Agent only the question, column names with their kinds (`city (TEXT)`), and the row
+   count. No values.
+3. The agent returns a spec as text. Java parses it and checks it against the allowlists. If it fails, the
+   problem goes back for one more try; after that we show only the table.
+4. The `chart` event carries the checked spec. The browser builds `data.values` from the rows it already has and
+   draws the chart.
+
+### Interview Q&A
+
+**Q: How can the model design a chart without seeing the data?**
+A chart choice mostly depends on the shape of the result: which columns are categories, numbers or dates,
+and how many rows there are. "5 rows of city + revenue" is a bar chart; "12 months + count" is a line. That is
+enough, so we keep the promise that result rows never go to the LLM.
+
+**Q: Why validate a chart spec? It's just JSON for a picture.**
+Vega-Lite is powerful. A spec can load data from a URL (`data.url`), run expressions (`calculate`,
+`labelExpr`, `params`), add links (`href`) or show images from the web. A spec with `data.url` pointing at an
+attacker's server could leak information through the request, and expressions are code. The model's output is
+untrusted, and prompt injection through a schema comment could try to sneak these in. So we allow only a small,
+known-safe subset, and the browser loader refuses all loading as a second lock.
+
+**Q: Why an allowlist and not a blocklist?**
+Vega-Lite has hundreds of options and adds more over time. A blocklist would need to know every dangerous one
+forever. An allowlist only accepts what we understand, and anything new is rejected by default. The cost is
+that some fancy charts are refused, which is fine for this tool.
+
+**Q: Why decide "single number" and "no rows" in Java instead of asking the model?**
+They are certain from the shape alone, so a model call would cost time and money and could only be wrong.
+
+**Q: Why are the rows added in the browser and not on the server?**
+The browser already has the rows from the `result` event. Adding them on the server would send the data twice.
+It also makes the separation clear: the server sends a checked recipe, the browser cooks it with local data.
+
+**Q: What if the chart can't be drawn?**
+The table is always shown first, so the answer is never lost. A spec that fails the check falls back to the table
+with a reason; a drawing error in the browser is shown in place of the chart.

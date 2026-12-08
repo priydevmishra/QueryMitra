@@ -110,6 +110,44 @@ final class Prompts {
         return sb.toString();
     }
 
+    static String chartSystem() {
+        return """
+                You are the Chart Agent of QueryMitra. You decide how to show a query result, knowing only the
+                question, the column names, their kinds (NUMBER, DATE, TEXT, BOOLEAN) and the number of rows.
+                You never see the values.
+
+                - kind = CHART when a chart makes the result easier to understand: bar for comparing categories,
+                  line for values over time, arc (pie) only for a few parts of a whole, point for two numbers.
+                - kind = NUMBER when the answer is one important number.
+                - kind = TABLE when a chart wouldn't help, for example lists of names or many text columns.
+
+                For CHART, "spec" is a Vega-Lite v6 JSON object as a string, with ONLY these keys:
+                "mark", "encoding" and optionally "title". Rules:
+                - Use only the column names given, exactly as written, in "field".
+                - Each encoding channel (x, y, color, theta, size, opacity, tooltip, xOffset) has "field", "type"
+                  (quantitative, temporal, nominal or ordinal) and optionally "aggregate", "timeUnit", "sort",
+                  "stack", "bin", "title", and "axis"/"legend"/"scale" with simple settings.
+                - No "data", no URLs, no "transform", no "params", no expressions ("expr", "labelExpr", "calculate").
+                - The application adds the data itself.
+                For NUMBER and TABLE, set spec to "".
+
+                """ + DATA_IS_NOT_INSTRUCTIONS;
+    }
+
+    static String chartUser(ChartDesigner.Request r) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("<question>\n").append(oneBlock(r.question())).append("\n</question>\n\n<columns>\n");
+        for (var c : r.columns()) {
+            sb.append(c.name()).append(" (").append(c.kind()).append(")\n");
+        }
+        sb.append("</columns>\nRow count: ").append(r.rowCount()).append('\n');
+        if (r.previousProblem() != null) {
+            sb.append("\nYour previous spec was rejected: ").append(oneBlock(r.previousProblem()))
+                    .append("\nReturn a corrected answer.\n");
+        }
+        return sb.toString();
+    }
+
     private static void appendClarifications(StringBuilder sb, List<SqlWriter.Clarification> clarifications) {
         if (clarifications.isEmpty()) {
             return;

@@ -1,0 +1,52 @@
+# QueryMitra
+#
+#   With the sample database:   docker compose --profile sample up --build
+#   With your own database:     docker compose up --build
+#
+# Settings come from .env (copy .env.example to .env first).
+
+services:
+  app:
+    build: ./backend
+    env_file: .env
+    environment:
+      # Inside the container Spring must listen on all interfaces, or Docker can't forward to it...
+      SERVER_ADDRESS: 0.0.0.0
+    ports:
+      # ...but on your computer the port is published on 127.0.0.1 only, never on your network.
+      - "127.0.0.1:8080:8080"
+    extra_hosts:
+      # Lets the container reach MySQL running on your computer as "host.docker.internal".
+      # Docker Desktop (Mac/Windows) has this already; on Linux this line adds it.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Optional: put your database provider's CA certificate in ./certs and set DB_SSL_CA=/certs/ca.pem
+      - ./certs:/certs:ro
+    depends_on:
+      sample-db:
+        condition: service_healthy
+        required: false   # only waits when the "sample" profile is used
+
+  # Optional sample online store. Started only with: --profile sample
+  sample-db:
+    image: mysql:9.7
+    profiles: ["sample"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${SAMPLE_ROOT_PASSWORD:?Set SAMPLE_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: shop
+      SAMPLE_RO_PASSWORD: ${SAMPLE_RO_PASSWORD:?Set SAMPLE_RO_PASSWORD in .env}
+    volumes:
+      - ./db/sample:/docker-entrypoint-initdb.d:ro
+      - sample-db-data:/var/lib/mysql
+    ports:
+      # Lets you open the sample database with a MySQL client on 127.0.0.1:3307. Local only.
+      - "127.0.0.1:3307:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  sample-db-data:

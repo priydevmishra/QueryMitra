@@ -2,7 +2,7 @@ package com.querymitra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.querymitra.agent.SqlDraft;
+import com.querymitra.agent.WriterAnswer;
 import com.querymitra.agent.SqlWriter;
 import com.querymitra.schema.SchemaPrompt;
 import com.querymitra.schema.StartupCheck;
@@ -70,10 +70,18 @@ class LiveLlmIT {
 
     @Test
     void structuredOutputComesBackAsARecord() {
-        SqlDraft draft = writer.write(new SqlWriter.Request("How many products are there?",
-                SchemaPrompt.render(startup.schema().tables()), LocalDate.parse("2026-06-30"), List.of()));
-        assertThat(draft.sql()).containsIgnoringCase("select").containsIgnoringCase("products");
-        assertThat(draft.assumptions()).isNotNull();
+        WriterAnswer answer = writer.write(new SqlWriter.Request("How many products are there?",
+                SchemaPrompt.render(startup.schema().tables()), LocalDate.parse("2026-06-30"), List.of(), List.of()));
+        assertThat(answer.kind()).isEqualTo(WriterAnswer.Kind.SQL);
+        assertThat(answer.sql()).containsIgnoringCase("select").containsIgnoringCase("products");
+        assertThat(answer.assumptions()).isNotNull();
+    }
+
+    @Test
+    void asksWhenTheQuestionIsAmbiguous() {
+        List<AskEvent> events = new ArrayList<>();
+        questions.ask("Who are our best customers?", List.of(), events::add);
+        assertThat(events.get(events.size() - 1)).as("events: %s", events).isInstanceOf(AskEvent.Clarification.class);
     }
 
     @Test
@@ -87,10 +95,10 @@ class LiveLlmIT {
         }
 
         List<AskEvent> events = new ArrayList<>();
-        questions.ask("How many orders were placed in May 2026?", events::add);
+        questions.ask("How many orders were placed in May 2026?", List.of(), events::add);
 
         AskEvent last = events.get(events.size() - 1);
-        assertThat(last).isInstanceOf(AskEvent.Result.class);
+        assertThat(last).as("events: %s", events).isInstanceOf(AskEvent.Result.class);
         AskEvent.Result result = (AskEvent.Result) last;
         assertThat(((Number) result.result().rows().get(0).get(0)).longValue()).isEqualTo(expected);
     }

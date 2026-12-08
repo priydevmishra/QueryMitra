@@ -214,3 +214,78 @@ stream with `fetch` and a small parser (`sse.js`) instead of `EventSource`, whic
 app against it and the real MySQL container, and checks the request path, the JSON schema, retries, the
 "give up after 2 retries" rule, and that no row data appears in any LLM request. `LiveLlmIT` makes real calls
 and runs only when an API key is available.
+
+## Phase 3: clarification and Verifier
+
+### What was built
+
+- The SQL Writer now returns a `WriterAnswer`: either `kind = SQL` (query + assumptions) or
+  `kind = CLARIFY` (a question + 2 to 4 options, each naming the tables/columns it needs).
+- `ClarificationCheck`: Java checks a clarifying question before the user sees it.
+- The **Verifier agent** (`VerifierAgent`): a second model call that reviews the validated SQL against the
+  question (joins, filters, date ranges, double counting) and returns a `Verdict { ok, problems }`.
+- `/api/ask` accepts `clarifications: [{ question, answer }]`; a new SSE event `clarification`.
+- UI: `ClarifyButtons` shows the question, one button per option and a free-text box.
+
+### Data flow with a clarification
+
+1. "Who are our best customers?" goes to the SQL Writer as before.
+2. The writer sees that "best" could mean most revenue or most orders and returns `kind = CLARIFY`.
+3. `ClarificationCheck` makes sure there are 2 to 4 options, each with a label and a meaning, and that every
+   table or column an option `uses` exists. If not, it counts as a failed attempt and the writer tries again.
+4. The server sends a `clarification` event and ends the stream. Nothing ran against the database.
+5. The user clicks "Most orders" (or types). The browser POSTs the same question again with
+   `clarifications: [{ question: "What makes a customer the best?", answer: "Most orders: ..." }]`.
+6. The writer's prompt now has a `<clarifications>` block ("The user has answered"), so it writes SQL.
+7. Validation (Java) → **Verifier** (AI) → run. A verifier problem goes back to the writer like any other
+   failure, and counts towards the 2 retries.
+8. After 2 clarification rounds, if the writer still wants to ask, the user is told to rephrase. It never guesses.
+
+### Interview Q&A
+
+**Q: Why ask a clarifying question instead of guessing?**
+A wrong answer that looks right is worse than no answer. "Best customers" by revenue and by number of orders
+can be completely different people. The rule is: ask only when different readings change the answer, and
+otherwise state the choice as an assumption the user can see under "Show SQL and assumptions".
+
+**Q: How do you stop the model from offering options the data can't support?**
+Each option has a `uses` list of tables or `table.column` names. `ClarificationCheck` looks every one up in
+the schema read at startup. An option that uses `orders.profit_margin`, which doesn't exist, is rejected and
+the writer has to try again. The check also enforces 2 to 4 options with a label and a meaning.
+
+**Q: Why is the clarification flow stateless?**
+The server doesn't remember anything between requests. The browser sends the original question and every
+answer so far each time. That means no session storage, no cleanup, nothing lost on restart, and each request
+can be tested on its own (see `AskIT.theAnswerComesBackInTheNextRequest`).
+
+**Q: Why at most two clarification rounds?**
+If two answers didn't make the question clear, a third rarely will, and endless questions are annoying. We
+stop and ask the user to rephrase with the measure, period or status they mean.
+
+**Q: Why a separate Verifier agent? Isn't the writer already careful?**
+Writing and reviewing are different tasks. The verifier sees the finished SQL next to the question and looks
+only for logical mistakes: a missing filter, a wrong date boundary, a join that multiplies rows before `SUM`.
+These are exactly the errors that run without any SQL error and silently give a wrong number. It runs after
+the Java validator (no point reviewing unsafe SQL) and before execution (so a wrong query never runs).
+
+**Q: What is double counting, with an example from this database?**
+An order can have several payments (a failed attempt, then a success). If you join `orders` to `payments` and
+then `SUM(o.quantity * o.unit_price)`, an order with two payment rows is counted twice. The fix is to aggregate
+payments per order first, or filter to one payment per order. Both the writer prompt and the verifier prompt
+mention it.
+
+**Q: The verifier is also an LLM. Can it be wrong?**
+Yes. It can miss a problem or complain about a correct query. That's why safety never depends on it: the Java
+validator, read-only user and timeouts do. The verifier only improves correctness, and its complaints go back
+to the writer with the retry limit, so a wrong complaint costs at most one retry. The evaluation in Phase 6
+measures the real accuracy of the whole pipeline.
+
+**Q: Why use the same model for writer and verifier?**
+Both need strong SQL reasoning, and grok-4.7 is configured for both (`QM_SQL_MODEL`). The prompts and the task
+differ: the writer creates, the verifier reviews with a checklist. The model name is a setting, so you could
+use a different model for either.
+
+**Q: How do the agents share code?**
+`LlmCall.entity(...)` is the one place that calls the model: system text and user text in, a Java record out,
+with native structured output and schema validation. Each agent is a small class that builds its prompt and
+calls it. No agent framework.

@@ -6,6 +6,7 @@ import AgentSteps from './components/AgentSteps.jsx'
 import ResultTable from './components/ResultTable.jsx'
 import SqlPanel from './components/SqlPanel.jsx'
 import ErrorBox from './components/ErrorBox.jsx'
+import ClarifyButtons from './components/ClarifyButtons.jsx'
 
 export default function App() {
   const [status, setStatus] = useState(null)
@@ -14,6 +15,10 @@ export default function App() {
   const [steps, setSteps] = useState([])
   const [answer, setAnswer] = useState(null) // the "result" event
   const [failure, setFailure] = useState(null) // the "failure" event, or a network error
+  const [clarification, setClarification] = useState(null) // the "clarification" event
+  // The question being answered and the clarifications given so far. The server keeps no state,
+  // so we send both again with every answer.
+  const [current, setCurrent] = useState({ question: '', clarifications: [] })
 
   useEffect(() => {
     fetch('/api/status')
@@ -31,15 +36,18 @@ export default function App() {
     })
   }
 
-  async function ask(question) {
+  async function ask(question, clarifications = []) {
     setBusy(true)
     setSteps([])
     setAnswer(null)
     setFailure(null)
+    setClarification(null)
+    setCurrent({ question, clarifications })
     try {
-      await postEvents('/api/ask', { question }, ({ name, data }) => {
+      await postEvents('/api/ask', { question, clarifications }, ({ name, data }) => {
         if (name === 'step') addStep(data)
         else if (name === 'result') setAnswer(data)
+        else if (name === 'clarification') setClarification(data)
         else if (name === 'failure') setFailure(data)
       })
     } catch (e) {
@@ -58,6 +66,15 @@ export default function App() {
 
       <QuestionBox onAsk={ask} busy={busy} />
       <AgentSteps steps={steps} />
+      {clarification && (
+        <ClarifyButtons
+          clarification={clarification}
+          busy={busy}
+          onAnswer={(answer) =>
+            ask(current.question, [...current.clarifications, { question: clarification.clarifyQuestion, answer }])
+          }
+        />
+      )}
       {failure && <ErrorBox message={failure.message} sql={failure.lastSql} />}
       {answer && (
         <section className="space-y-3">

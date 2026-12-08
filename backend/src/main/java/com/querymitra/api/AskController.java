@@ -1,8 +1,10 @@
 package com.querymitra.api;
 
+import com.querymitra.agent.SqlWriter;
 import com.querymitra.service.AskEvent;
 import com.querymitra.service.QuestionService;
 import java.io.IOException;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.slf4j.Logger;
@@ -26,6 +28,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class AskController {
 
     static final int MAX_QUESTION_LENGTH = 1000;
+    static final int MAX_ANSWER_LENGTH = 500;
     private static final long STREAM_TIMEOUT_MS = 10 * 60 * 1000L;
     private static final Logger log = LoggerFactory.getLogger(AskController.class);
 
@@ -36,7 +39,12 @@ public class AskController {
         this.questions = questions;
     }
 
-    public record AskRequest(String question) {
+    /**
+     * @param question       the user's question
+     * @param clarifications earlier clarifying questions and the user's answers (empty at first).
+     *                       The browser sends them back each time, so the server keeps no state.
+     */
+    public record AskRequest(String question, List<SqlWriter.Clarification> clarifications) {
     }
 
     @PostMapping(path = "/ask", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -50,10 +58,23 @@ public class AskController {
                     "The question is too long (max " + MAX_QUESTION_LENGTH + " characters).");
         }
 
+        List<SqlWriter.Clarification> clarifications =
+                request.clarifications() == null ? List.of() : request.clarifications();
+        if (clarifications.size() > QuestionService.MAX_CLARIFY_ROUNDS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Too many clarifications.");
+        }
+        for (SqlWriter.Clarification c : clarifications) {
+            if (c == null || blank(c.question()) || blank(c.answer())
+                    || c.question().length() > MAX_ANSWER_LENGTH || c.answer().length() > MAX_ANSWER_LENGTH) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Each clarification needs a question and an answer of at most " + MAX_ANSWER_LENGTH + " characters.");
+            }
+        }
+
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
         executor.submit(() -> {
             try {
-                questions.ask(question, event -> send(emitter, event));
+                questions.ask(question, clarifications, event -> send(emitter, event));
                 emitter.complete();
             } catch (RuntimeException e) {
                 log.error("Unexpected error while answering a question", e);
@@ -62,6 +83,10 @@ public class AskController {
             }
         });
         return emitter;
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
     }
 
     private static void send(SseEmitter emitter, AskEvent event) {

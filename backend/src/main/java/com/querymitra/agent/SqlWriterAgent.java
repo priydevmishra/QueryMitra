@@ -2,11 +2,11 @@ package com.querymitra.agent;
 
 import com.querymitra.config.AiSettings;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.stereotype.Component;
 
 /**
- * The SQL Writer agent: one call to the LLM that returns a {@link SqlDraft}.
+ * The SQL Writer agent: one call to the LLM that returns a {@link WriterAnswer}, either SQL or a
+ * clarifying question.
  *
  * <p>A plain class, no agent framework: build the prompt, call the model, get a Java record back.
  * Spring AI turns the record into a JSON schema and, with native structured output on, sends it
@@ -24,21 +24,12 @@ public class SqlWriterAgent implements SqlWriter {
     }
 
     @Override
-    public SqlDraft write(Request request) {
-        SqlDraft draft = chatClient.prompt()
-                .system(Prompts.sqlWriterSystem(request.today()))
-                .user(Prompts.sqlWriterUser(request))
-                .options(OpenAiChatOptions.builder().model(ai.sqlModel()))
-                .call()
-                .entity(SqlDraft.class, spec -> {
-                    if (ai.nativeStructuredOutput()) {
-                        spec.useProviderStructuredOutput();
-                    }
-                    spec.validateSchema();
-                });
-        if (draft == null || draft.sql() == null || draft.sql().isBlank()) {
-            throw new IllegalStateException("The SQL Writer returned no SQL.");
+    public WriterAnswer write(Request request) {
+        WriterAnswer answer = LlmCall.entity(chatClient, ai, ai.sqlModel(),
+                Prompts.sqlWriterSystem(request.today()), Prompts.sqlWriterUser(request), WriterAnswer.class);
+        if (answer == null || answer.kind() == null) {
+            throw new IllegalStateException("The SQL Writer returned an empty answer.");
         }
-        return draft;
+        return answer;
     }
 }

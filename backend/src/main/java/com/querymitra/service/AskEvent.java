@@ -31,6 +31,20 @@ public sealed interface AskEvent {
         }
     }
 
+    /**
+     * The question could mean different things. The browser shows the options as buttons and
+     * sends the question again with the user's answer. Nothing ran against the database.
+     */
+    record Clarification(String clarifyQuestion, List<Option> options) implements AskEvent {
+        public record Option(String label, String meaning) {
+        }
+
+        @Override
+        public String type() {
+            return "clarification";
+        }
+    }
+
     /** The question could not be answered. The message is honest about why. */
     record Failure(String message, String lastSql) implements AskEvent {
         @Override

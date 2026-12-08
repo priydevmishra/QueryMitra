@@ -64,6 +64,7 @@ querymitra:
     max-schema-tables: ${QM_MAX_SCHEMA_TABLES:40}
     max-schema-chars: ${QM_MAX_SCHEMA_CHARS:12000}
     native-structured-output: ${QM_NATIVE_STRUCTURED_OUTPUT:true}
+    max-tokens: ${QM_MAX_TOKENS:8000}
 
 logging:
   level:

@@ -289,6 +289,16 @@ class AskIT {
         assertThat(LLM.requests()).hasSize(2); // no chart call
     }
 
+    @Test
+    void everyCallHasATokenLimit() throws Exception {
+        LLM.reply(sql("SELECT COUNT(*) AS n FROM orders")).reply(verdictOk());
+
+        ask("How many orders?");
+
+        // Without a limit, providers like OpenRouter reserve the model's maximum and may refuse the call.
+        LLM.requests().forEach(call -> assertThat(call.body()).containsPattern("\"max_(completion_)?tokens\":8000"));
+    }
+
     // ---- Phase 5: Glossary and history ------------------------------------------------------
 
     @Test

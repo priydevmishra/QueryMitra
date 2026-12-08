@@ -14,6 +14,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param maxSchemaTables        send the whole schema if it has at most this many tables...
  * @param maxSchemaChars         ...and its text is at most this long; otherwise pick relevant tables
  * @param nativeStructuredOutput ask the API itself to follow our JSON schema (json_schema response format)
+ * @param maxTokens              the most tokens one model reply may use, thinking included (QM_MAX_TOKENS).
+ *                               Caps the cost of a call; some providers, like OpenRouter, also need it to
+ *                               check that your credits are enough.
  */
 @ConfigurationProperties("querymitra.ai")
 public record AiSettings(
@@ -23,7 +26,8 @@ public record AiSettings(
         String today,
         int maxSchemaTables,
         int maxSchemaChars,
-        boolean nativeStructuredOutput) {
+        boolean nativeStructuredOutput,
+        int maxTokens) {
 
     public AiSettings {
         if (sqlModel == null || sqlModel.isBlank()) {
@@ -31,6 +35,9 @@ public record AiSettings(
         }
         if (chartModel == null || chartModel.isBlank()) {
             throw new IllegalArgumentException("QM_CHART_MODEL is empty. Set a model name in .env.");
+        }
+        if (maxTokens < 500) {
+            throw new IllegalArgumentException("QM_MAX_TOKENS must be at least 500, got " + maxTokens);
         }
         if (today != null && !today.isBlank()) {
             LocalDate.parse(today.trim()); // fail at startup, not mid-question, if QM_TODAY is wrong

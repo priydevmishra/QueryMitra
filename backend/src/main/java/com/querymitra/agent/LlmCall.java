@@ -14,7 +14,7 @@ final class LlmCall {
         return chatClient.prompt()
                 .system(system)
                 .user(user)
-                .options(OpenAiChatOptions.builder().model(model))
+                .options(OpenAiChatOptions.builder().model(model).maxTokens(ai.maxTokens()))
                 .call()
                 .entity(type, spec -> {
                     if (ai.nativeStructuredOutput()) {

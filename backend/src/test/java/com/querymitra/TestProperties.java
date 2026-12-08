@@ -39,6 +39,11 @@ public final class TestProperties {
         registry.add("spring.ai.openai.api-key", () -> "test-key");
         registry.add("spring.ai.openai.base-url", () -> llmBaseUrl);
         registry.add("querymitra.ai.today", () -> "2026-06-30");
+        // Fixed AI settings, so the tests don't depend on what you put in your own .env.
+        registry.add("querymitra.ai.sql-model", () -> "grok-4.7");
+        registry.add("querymitra.ai.chart-model", () -> "grok-4.3");
+        registry.add("querymitra.ai.max-tokens", () -> "8000");
+        registry.add("querymitra.ai.native-structured-output", () -> "true");
         registry.add("querymitra.history-dir", () -> HISTORY_DIR.toString());
         registry.add("querymitra.glossary-file", () -> "src/test/resources/test-glossary.txt");
     }

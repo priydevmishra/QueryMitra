@@ -1,0 +1,14 @@
+# QueryMitra glossary: business terms and what they mean in YOUR database.
+# One term per line, written as "term: definition". Lines starting with # are ignored.
+# The definitions help the SQL Writer, but they can never change the safety rules.
+#
+# These terms are for the sample online store database. If you connect your own database,
+# replace them with your own terms, or set QM_GLOSSARY_FILE= (empty) in .env.
+
+revenue: SUM(orders.quantity * orders.unit_price - orders.discount) for orders whose status is 'shipped' or 'delivered'. Cancelled and returned orders are not revenue.
+gross merchandise value: SUM(orders.quantity * orders.unit_price) for all orders except cancelled ones, before discounts.
+profit: revenue minus SUM(orders.quantity * products.cost) for the same orders.
+average order value: revenue divided by the number of orders counted in revenue.
+active customer: a customer with at least one order that is not cancelled in the last 90 days.
+active product: a product with products.is_active = 1.
+successful payment: a payments row with status 'success'.

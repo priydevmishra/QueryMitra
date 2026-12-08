@@ -9,6 +9,7 @@ import com.querymitra.agent.WriterAnswer;
 import com.querymitra.chart.ChartSpecValidator;
 import com.querymitra.config.AiSettings;
 import com.querymitra.config.DbSettings;
+import com.querymitra.glossary.Glossary;
 import com.querymitra.schema.SchemaInfo;
 import com.querymitra.schema.SchemaPrompt;
 import com.querymitra.schema.StartupCheck;
@@ -56,9 +57,10 @@ public class QuestionService {
     private final ChartDesigner chartDesigner;
     private final DbSettings db;
     private final AiSettings ai;
+    private final Glossary glossary;
 
     public QuestionService(StartupCheck startup, SqlWriter writer, Verifier verifier, QueryRunner runner,
-                           ChartDesigner chartDesigner, DbSettings db, AiSettings ai) {
+                           ChartDesigner chartDesigner, DbSettings db, AiSettings ai, Glossary glossary) {
         this.startup = startup;
         this.writer = writer;
         this.verifier = verifier;
@@ -66,6 +68,7 @@ public class QuestionService {
         this.chartDesigner = chartDesigner;
         this.db = db;
         this.ai = ai;
+        this.glossary = glossary;
     }
 
     /** Thrown inside {@link #ask} when an AI call itself fails (bad key, network). Retrying won't help. */
@@ -90,9 +93,12 @@ public class QuestionService {
         SchemaInfo schema = startup.schema();
         LocalDate today = ai.todayDate();
 
-        // Step 1: which tables the model sees. The clarification answers count as part of the question.
+        // Step 1: which tables the model sees. The clarification answers count as part of the question,
+        // and so do the definitions of glossary terms the question uses ("revenue" -> orders columns).
         StringBuilder searchText = new StringBuilder(question);
         clarifications.forEach(c -> searchText.append(' ').append(c.answer()));
+        glossary.usedIn(searchText.toString()).forEach(t -> searchText.append(' ').append(t.definition()));
+        String glossaryText = glossary.render();
         List<SchemaInfo.Table> tables =
                 new TableSelector(ai.maxSchemaTables(), ai.maxSchemaChars()).select(schema, searchText.toString());
         String schemaText = SchemaPrompt.render(tables);
@@ -114,7 +120,7 @@ public class QuestionService {
             events.accept(step("write", "Writing SQL" + suffix, AskEvent.Step.RUNNING, null));
             WriterAnswer answer;
             try {
-                answer = writer.write(new SqlWriter.Request(question, schemaText, today,
+                answer = writer.write(new SqlWriter.Request(question, schemaText, glossaryText, today,
                         List.copyOf(clarifications), List.copyOf(failed)));
             } catch (RuntimeException e) {
                 events.accept(step("write", "Writing SQL" + suffix, AskEvent.Step.FAILED, e.getMessage()));
@@ -166,7 +172,7 @@ public class QuestionService {
             Verdict verdict;
             try {
                 verdict = verifier.verify(new Verifier.Request(question, List.copyOf(clarifications), schemaText,
-                        today, safeSql, assumptions));
+                        glossaryText, today, safeSql, assumptions));
             } catch (RuntimeException e) {
                 events.accept(step("verify", "Verifying the logic" + suffix, AskEvent.Step.FAILED, e.getMessage()));
                 throw new AiCallFailed("Verifier", e);

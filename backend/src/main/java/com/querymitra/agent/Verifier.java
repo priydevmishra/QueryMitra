@@ -12,12 +12,13 @@ public interface Verifier {
      * @param question       the user's question
      * @param clarifications what the user already told us they meant
      * @param schemaText     the tables the writer saw
+     * @param glossaryText   the user's business terms (may be empty)
      * @param today          the date "today" means
      * @param sql            the validated SQL
      * @param assumptions    the writer's assumptions
      */
     record Request(String question, List<SqlWriter.Clarification> clarifications, String schemaText,
-                   LocalDate today, String sql, List<String> assumptions) {
+                   String glossaryText, LocalDate today, String sql, List<String> assumptions) {
     }
 
     Verdict verify(Request request);

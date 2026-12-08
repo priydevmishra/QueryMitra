@@ -22,11 +22,12 @@ public interface SqlWriter {
      *
      * @param question       the user's question
      * @param schemaText     the selected tables, from {@link com.querymitra.schema.SchemaPrompt}
+     * @param glossaryText   the user's business terms (may be empty)
      * @param today          the date "today" means
      * @param clarifications questions already asked and answered for this question
      * @param failedAttempts earlier tries for this question (empty on the first try)
      */
-    record Request(String question, String schemaText, LocalDate today,
+    record Request(String question, String schemaText, String glossaryText, LocalDate today,
                    List<Clarification> clarifications, List<FailedAttempt> failedAttempts) {
     }
 

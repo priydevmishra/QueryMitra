@@ -1,0 +1,2 @@
+# Glossary used by the tests.
+revenue: SUM(orders.quantity * orders.unit_price - orders.discount) for orders whose status is 'shipped' or 'delivered'.

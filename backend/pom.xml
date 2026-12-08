@@ -52,6 +52,11 @@
       <artifactId>mysql-connector-j</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <!-- H2: a small database in a file, used only for query history -->
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+    </dependency>
     <!-- LLM calls: xAI Grok through Spring AI's OpenAI-compatible client -->
     <dependency>
       <groupId>org.springframework.ai</groupId>

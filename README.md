@@ -1,7 +1,7 @@
 # QueryMitra
 
 Ask questions about your own MySQL database in plain English and get a table and a chart.
-Runs on your computer only. Work in progress: Phase 4 of 6 (questions, clarifications, verified safe SQL, results table, charts).
+Runs on your computer only. Work in progress: Phase 5 of 6 (questions, clarifications, verified safe SQL, results table, charts, history, CSV export, glossary).
 
 ## Try it with the sample database
 

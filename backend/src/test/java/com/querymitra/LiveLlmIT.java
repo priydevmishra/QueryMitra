@@ -71,7 +71,7 @@ class LiveLlmIT {
     @Test
     void structuredOutputComesBackAsARecord() {
         WriterAnswer answer = writer.write(new SqlWriter.Request("How many products are there?",
-                SchemaPrompt.render(startup.schema().tables()), LocalDate.parse("2026-06-30"), List.of(), List.of()));
+                SchemaPrompt.render(startup.schema().tables()), "", LocalDate.parse("2026-06-30"), List.of(), List.of()));
         assertThat(answer.kind()).isEqualTo(WriterAnswer.Kind.SQL);
         assertThat(answer.sql()).containsIgnoringCase("select").containsIgnoringCase("products");
         assertThat(answer.assumptions()).isNotNull();

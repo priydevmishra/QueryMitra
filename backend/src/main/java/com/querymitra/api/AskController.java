@@ -1,6 +1,8 @@
 package com.querymitra.api;
 
 import com.querymitra.agent.SqlWriter;
+import com.querymitra.history.HistoryRecorder;
+import com.querymitra.history.HistoryStore;
 import com.querymitra.service.AskEvent;
 import com.querymitra.service.QuestionService;
 import java.io.IOException;
@@ -33,10 +35,12 @@ public class AskController {
     private static final Logger log = LoggerFactory.getLogger(AskController.class);
 
     private final QuestionService questions;
+    private final HistoryStore history;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    public AskController(QuestionService questions) {
+    public AskController(QuestionService questions, HistoryStore history) {
         this.questions = questions;
+        this.history = history;
     }
 
     /**
@@ -72,13 +76,15 @@ public class AskController {
         }
 
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
+        // Every event goes to the browser; the recorder also saves the outcome to history.
+        HistoryRecorder events = new HistoryRecorder(history, question, clarifications, event -> send(emitter, event));
         executor.submit(() -> {
             try {
-                questions.ask(question, clarifications, event -> send(emitter, event));
+                questions.ask(question, clarifications, events);
                 emitter.complete();
             } catch (RuntimeException e) {
                 log.error("Unexpected error while answering a question", e);
-                send(emitter, new AskEvent.Failure("Unexpected error: " + e.getMessage(), null));
+                events.accept(new AskEvent.Failure("Unexpected error: " + e.getMessage(), null));
                 emitter.complete();
             }
         });

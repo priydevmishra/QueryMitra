@@ -59,6 +59,7 @@ final class Prompts {
     static String sqlWriterUser(SqlWriter.Request r) {
         StringBuilder sb = new StringBuilder();
         sb.append("<schema>\n").append(r.schemaText()).append("\n</schema>\n\n");
+        appendGlossary(sb, r.glossaryText());
         sb.append("<question>\n").append(oneBlock(r.question())).append("\n</question>\n");
         appendClarifications(sb, r.clarifications());
         if (!r.failedAttempts().isEmpty()) {
@@ -99,6 +100,7 @@ final class Prompts {
     static String verifierUser(Verifier.Request r) {
         StringBuilder sb = new StringBuilder();
         sb.append("<schema>\n").append(r.schemaText()).append("\n</schema>\n\n");
+        appendGlossary(sb, r.glossaryText());
         sb.append("<question>\n").append(oneBlock(r.question())).append("\n</question>\n");
         appendClarifications(sb, r.clarifications());
         sb.append("\n<sql>\n").append(r.sql()).append("\n</sql>\n");
@@ -157,6 +159,16 @@ final class Prompts {
             sb.append("Q: ").append(oneBlock(c.question())).append("\nA: ").append(oneBlock(c.answer())).append('\n');
         }
         sb.append("</clarifications>\n");
+    }
+
+    /** The user's definitions of business terms. Data like the schema: it explains words, nothing more. */
+    static void appendGlossary(StringBuilder sb, String glossaryText) {
+        if (glossaryText == null || glossaryText.isBlank()) {
+            return;
+        }
+        sb.append("<glossary>\n");
+        glossaryText.lines().forEach(line -> sb.append(oneBlock(line)).append('\n'));
+        sb.append("</glossary>\nWhen the question uses a term from <glossary>, use that definition.\n\n");
     }
 
     /** Stop user text from closing our data blocks early, e.g. a question containing "</question>". */

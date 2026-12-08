@@ -21,7 +21,7 @@ RUN mvn -q package -DskipTests
 # Stage 3: a small image with only the Java runtime and the jar.
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system --uid 10001 querymitra
+RUN useradd --system --uid 10001 querymitra && mkdir /app/data && chown querymitra /app/data
 COPY --from=build /build/target/querymitra-*.jar app.jar
 USER querymitra
 EXPOSE 8080

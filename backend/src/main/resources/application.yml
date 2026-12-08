@@ -51,6 +51,11 @@ querymitra:
     query-timeout-seconds: ${DB_QUERY_TIMEOUT_SECONDS:15}
     max-rows: ${DB_MAX_ROWS:1000}
 
+  # Optional file with business terms, like "revenue: ...". Empty = no glossary.
+  glossary-file: ${QM_GLOSSARY_FILE:}
+  # Folder for the history database file (history.mv.db). Only questions and SQL are saved, never rows.
+  history-dir: ${QM_HISTORY_DIR:./data}
+
   ai:
     api-key: ${XAI_API_KEY:}
     sql-model: ${QM_SQL_MODEL:grok-4.7}

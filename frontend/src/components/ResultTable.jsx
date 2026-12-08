@@ -1,3 +1,5 @@
+import { downloadCsv } from '../csv.js'
+
 // The rows the query returned. Numbers are right-aligned; NULL is shown in grey.
 export default function ResultTable({ result }) {
   const { columns, rows, truncated } = result
@@ -30,9 +32,18 @@ export default function ResultTable({ result }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-1 text-xs text-slate-500">
-        {rows.length} rows{truncated && ' (row limit reached, there may be more)'}
-      </p>
+      <div className="mt-1 flex items-center justify-between">
+        <p className="text-xs text-slate-500">
+          {rows.length} rows{truncated && ' (row limit reached, there may be more)'}
+        </p>
+        <button
+          type="button"
+          onClick={() => downloadCsv(columns, rows)}
+          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs hover:bg-slate-50"
+        >
+          Download CSV
+        </button>
+      </div>
     </div>
   )
 }

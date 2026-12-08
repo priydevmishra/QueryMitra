@@ -8,6 +8,8 @@ import SqlPanel from './components/SqlPanel.jsx'
 import ErrorBox from './components/ErrorBox.jsx'
 import ClarifyButtons from './components/ClarifyButtons.jsx'
 import ChartView from './components/ChartView.jsx'
+import HistoryPanel from './components/HistoryPanel.jsx'
+import GlossaryPanel from './components/GlossaryPanel.jsx'
 
 export default function App() {
   const [status, setStatus] = useState(null)
@@ -21,13 +23,27 @@ export default function App() {
   // The question being answered and the clarifications given so far. The server keeps no state,
   // so we send both again with every answer.
   const [current, setCurrent] = useState({ question: '', clarifications: [] })
+  const [history, setHistory] = useState([])
+  const [glossary, setGlossary] = useState(null)
 
   useEffect(() => {
     fetch('/api/status')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then(setStatus)
       .catch((e) => setStatusError(e.message))
+    fetch('/api/glossary')
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setGlossary)
+      .catch(() => setGlossary(null))
+    loadHistory()
   }, [])
+
+  function loadHistory() {
+    fetch('/api/history')
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setHistory)
+      .catch(() => setHistory([]))
+  }
 
   // A step event either updates the running step with the same id, or adds a new line.
   function addStep(step) {
@@ -58,6 +74,7 @@ export default function App() {
       setFailure({ message: `Could not reach QueryMitra: ${e.message}` })
     } finally {
       setBusy(false)
+      loadHistory() // the server saved this question; show it in the list
     }
   }
 
@@ -69,6 +86,7 @@ export default function App() {
       </header>
 
       <QuestionBox onAsk={ask} busy={busy} />
+      <GlossaryPanel glossary={glossary} />
       <AgentSteps steps={steps} />
       {clarification && (
         <ClarifyButtons
@@ -87,6 +105,7 @@ export default function App() {
           <SqlPanel sql={answer.sql} assumptions={answer.assumptions} />
         </section>
       )}
+      <HistoryPanel entries={history} busy={busy} onAskAgain={ask} />
     </div>
   )
 }

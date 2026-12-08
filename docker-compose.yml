@@ -24,6 +24,10 @@ services:
     volumes:
       # Optional: put your database provider's CA certificate in ./certs and set DB_SSL_CA=/certs/ca.pem
       - ./certs:/certs:ro
+      # Your glossary (QM_GLOSSARY_FILE=glossary.txt finds it at /app/glossary.txt).
+      - ./glossary.txt:/app/glossary.txt:ro
+      # Query history (QM_HISTORY_DIR=./data is /app/data). Kept when the container is recreated.
+      - history-data:/app/data
     depends_on:
       sample-db:
         condition: service_healthy
@@ -52,3 +56,4 @@ services:
 
 volumes:
   sample-db-data:
+  history-data:

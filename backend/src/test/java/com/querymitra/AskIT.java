@@ -2,6 +2,7 @@ package com.querymitra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -286,6 +287,52 @@ class AskIT {
 
         assertThat(stream).contains("\"kind\":\"NUMBER\"");
         assertThat(LLM.requests()).hasSize(2); // no chart call
+    }
+
+    // ---- Phase 5: Glossary and history ------------------------------------------------------
+
+    @Test
+    void glossaryGoesToWriterAndVerifierAsData() throws Exception {
+        LLM.reply(sql("SELECT COUNT(*) AS n FROM orders")).reply(verdictOk());
+
+        ask("Total revenue?");
+
+        for (int i = 0; i < 2; i++) {
+            assertThat(LLM.requests().get(i).body()).contains("<glossary>")
+                    .contains("- revenue: SUM(orders.quantity * orders.unit_price - orders.discount)");
+        }
+    }
+
+    @Test
+    void eachQuestionIsSavedToHistoryWithoutRows() throws Exception {
+        LLM.reply(sql("SELECT email FROM customers ORDER BY customer_id LIMIT 2")).reply(verdictOk())
+                .reply(chart("TABLE", ""));
+        ask("History test: two emails");
+
+        String history = mvc.perform(get("/api/history").header("Host", "localhost:8080"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(history).contains("\"question\":\"History test: two emails\"").contains("\"outcome\":\"ANSWERED\"")
+                .contains("\"rowCount\":2").contains("SELECT email FROM customers");
+        assertThat(history).doesNotContain("@example.com"); // the rows themselves are not saved
+    }
+
+    @Test
+    void clarificationsAndFailuresAreSavedToo() throws Exception {
+        LLM.reply(clarify("Which year?", List.of(option("2025", "Orders in 2025", "orders"),
+                option("2026", "Orders in 2026", "orders"))));
+        ask("History test: orders that year");
+
+        String history = mvc.perform(get("/api/history").header("Host", "localhost:8080"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(history).contains("\"outcome\":\"NEEDS_CLARIFICATION\"").contains("Which year?");
+    }
+
+    @Test
+    void glossaryIsShownToTheUi() throws Exception {
+        String glossary = mvc.perform(get("/api/glossary").header("Host", "localhost:8080"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(glossary).contains("\"name\":\"revenue\"");
     }
 
     // ---- Request checks --------------------------------------------------------------------

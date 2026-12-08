@@ -1,19 +1,22 @@
 import { downloadCsv } from '../csv.js'
 
-// The rows the query returned. Numbers are right-aligned; NULL is shown in grey.
+// The rows the query returned. Numbers are right-aligned; NULL is shown dimmed.
 export default function ResultTable({ result }) {
   const { columns, rows, truncated } = result
   if (rows.length === 0) {
-    return <p className="text-sm text-slate-600">The query returned no rows.</p>
+    return <p className="text-sm text-slate-400">The query returned no rows.</p>
   }
   return (
-    <div>
-      <div className="max-h-[28rem] overflow-auto rounded-md border border-slate-200 bg-white">
+    <div className="rounded-xl border border-slate-800 bg-slate-900/60">
+      <div className="max-h-[28rem] overflow-auto">
         <table className="min-w-full text-sm">
-          <thead className="sticky top-0 bg-slate-100">
-            <tr>
+          <thead className="sticky top-0 bg-slate-900">
+            <tr className="border-b border-slate-800">
               {columns.map((c) => (
-                <th key={c.name} className={`px-3 py-2 font-semibold ${c.kind === 'NUMBER' ? 'text-right' : 'text-left'}`}>
+                <th
+                  key={c.name}
+                  className={`px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-slate-400 ${c.kind === 'NUMBER' ? 'text-right' : 'text-left'}`}
+                >
                   {c.name}
                 </th>
               ))}
@@ -21,10 +24,13 @@ export default function ResultTable({ result }) {
           </thead>
           <tbody>
             {rows.map((row, r) => (
-              <tr key={r} className="border-t border-slate-100">
+              <tr key={r} className="border-t border-slate-800/60 hover:bg-slate-800/40">
                 {row.map((value, c) => (
-                  <td key={c} className={`px-3 py-1.5 ${columns[c].kind === 'NUMBER' ? 'text-right tabular-nums' : ''}`}>
-                    {value === null ? <span className="text-slate-400">NULL</span> : String(value)}
+                  <td
+                    key={c}
+                    className={`px-4 py-2 text-slate-200 ${columns[c].kind === 'NUMBER' ? 'text-right tabular-nums' : ''}`}
+                  >
+                    {value === null ? <span className="text-slate-600">NULL</span> : String(value)}
                   </td>
                 ))}
               </tr>
@@ -32,14 +38,14 @@ export default function ResultTable({ result }) {
           </tbody>
         </table>
       </div>
-      <div className="mt-1 flex items-center justify-between">
+      <div className="flex items-center justify-between border-t border-slate-800 px-4 py-2">
         <p className="text-xs text-slate-500">
           {rows.length} rows{truncated && ' (row limit reached, there may be more)'}
         </p>
         <button
           type="button"
           onClick={() => downloadCsv(columns, rows)}
-          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs hover:bg-slate-50"
+          className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:border-slate-500 hover:text-white"
         >
           Download CSV
         </button>

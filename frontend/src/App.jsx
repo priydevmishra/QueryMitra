@@ -46,11 +46,17 @@ export default function App() {
   }
 
   // A step event either updates the running step with the same id, or adds a new line.
+  // A step event either finishes the running step with the same id, or adds a new line.
+  // We note when each step started and ended, for the live timer.
   function addStep(step) {
     setSteps((prev) => {
       const last = prev[prev.length - 1]
-      if (last && last.id === step.id && last.status === 'running') return [...prev.slice(0, -1), step]
-      return [...prev, step]
+      const at = Date.now()
+      if (last && last.id === step.id && last.status === 'running') {
+        const ended = step.status === 'running' ? null : at
+        return [...prev.slice(0, -1), { ...step, startedAt: last.startedAt, endedAt: ended }]
+      }
+      return [...prev, { ...step, startedAt: at, endedAt: step.status === 'running' ? null : at }]
     })
   }
 
@@ -79,15 +85,22 @@ export default function App() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 px-4 py-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-bold">QueryMitra</h1>
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
+      <header className="space-y-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-white">QueryMitra</h1>
+          <p className="text-sm text-slate-400">Ask your MySQL database in plain English.</p>
+        </div>
         <ConnectionStatus status={status} error={statusError} />
       </header>
 
       <QuestionBox onAsk={ask} busy={busy} />
-      <GlossaryPanel glossary={glossary} />
-      <AgentSteps steps={steps} />
+
+      {steps.length > 0 && (
+        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+          <AgentSteps steps={steps} />
+        </section>
+      )}
       {clarification && (
         <ClarifyButtons
           clarification={clarification}
@@ -99,13 +112,17 @@ export default function App() {
       )}
       {failure && <ErrorBox message={failure.message} sql={failure.lastSql} />}
       {answer && (
-        <section className="space-y-3">
+        <section className="space-y-4">
           {chart && <ChartView chart={chart} result={answer.result} />}
           <ResultTable result={answer.result} />
           <SqlPanel sql={answer.sql} assumptions={answer.assumptions} />
         </section>
       )}
-      <HistoryPanel entries={history} busy={busy} onAskAgain={ask} />
+
+      <footer className="space-y-3 border-t border-slate-800 pt-6">
+        <GlossaryPanel glossary={glossary} />
+        <HistoryPanel entries={history} busy={busy} onAskAgain={ask} />
+      </footer>
     </div>
   )
 }

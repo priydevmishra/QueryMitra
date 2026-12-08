@@ -11,8 +11,27 @@ You:        "Which 5 cities had the most revenue last month?"
 QueryMitra: reads the schema -> writes SQL -> checks it -> verifies the logic -> runs it read-only -> draws a chart
 ```
 
+## Screenshots
+
+Question: *"tell me the user name who order most month wise"* on the sample database.
+
+**Live agent steps.** The Verifier caught a problem in the first SQL, so the SQL Writer fixed it on the
+first retry before anything ran:
+
+![Agent steps with one retry](docs/screenshots/agent-steps.png)
+
+**Chart.** The Chart Agent chose a bar chart from the column names and types only; the data was added in
+the browser:
+
+![Bar chart of the top customer each month](docs/screenshots/chart.png)
+
+**Result table** with CSV export:
+
+![Result table, 18 rows](docs/screenshots/result-table.png)
+
 ## Contents
 
+- [Screenshots](#screenshots)
 - [How it works](#how-it-works)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)

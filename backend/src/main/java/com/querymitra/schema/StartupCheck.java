@@ -1,5 +1,6 @@
 package com.querymitra.schema;
 
+import com.querymitra.config.AiSettings;
 import com.querymitra.config.DbSettings;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Component;
 /**
  * Runs once when the app starts:
  * <ol>
+ *   <li>check that an xAI API key is configured,
  *   <li>connect to MySQL (explaining any error in plain words),
  *   <li>check the user's grants and refuse to start if it can do more than read,
  *   <li>read the schema.
@@ -28,17 +30,23 @@ public class StartupCheck implements ApplicationRunner {
 
     private final DataSource dataSource;
     private final DbSettings settings;
+    private final AiSettings ai;
 
     private volatile ConnectionStatus status;
     private volatile SchemaInfo schema;
 
-    public StartupCheck(DataSource dataSource, DbSettings settings) {
+    public StartupCheck(DataSource dataSource, DbSettings settings, AiSettings ai) {
         this.dataSource = dataSource;
         this.settings = settings;
+        this.ai = ai;
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        if (!ai.hasApiKey()) {
+            throw new StartupFailedException("XAI_API_KEY is not set, so QueryMitra can't ask the AI model anything.",
+                    "Add XAI_API_KEY=<your key> to your .env file. The README explains how to get a key.");
+        }
         String serverVersion = connect();
         checkGrants();
         schema = new SchemaReader(dataSource).read(settings.name());

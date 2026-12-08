@@ -1,0 +1,11 @@
+# Keep secrets and build leftovers out of the Docker build.
+.env
+.env.*
+!.env.example
+certs
+.git
+backend/target
+backend/src/main/resources/static
+frontend/node_modules
+frontend/dist
+data

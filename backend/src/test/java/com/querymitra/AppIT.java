@@ -23,13 +23,7 @@ class AppIT {
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
-        registry.add("querymitra.db.host", SampleDatabase.MYSQL::getHost);
-        registry.add("querymitra.db.port", () -> SampleDatabase.MYSQL.getMappedPort(3306));
-        registry.add("querymitra.db.name", () -> "shop");
-        registry.add("querymitra.db.user", () -> SampleDatabase.RO_USER);
-        registry.add("querymitra.db.password", () -> SampleDatabase.RO_PASSWORD);
-        registry.add("querymitra.db.ssl-mode", () -> "REQUIRED");
-        registry.add("querymitra.db.ssl-ca", () -> "");
+        TestProperties.sampleDatabase(registry, TestProperties.NO_LLM);
     }
 
     @Autowired
@@ -76,6 +70,15 @@ class AppIT {
     }
 
     @Test
+    void refusesToStartWithoutAnApiKey() {
+        String[] args = {"--server.port=0", "--querymitra.ai.api-key=", "--querymitra.db.host=127.0.0.1",
+                "--querymitra.db.name=shop", "--querymitra.db.user=u", "--querymitra.db.password=p"};
+        assertThatThrownBy(() -> new SpringApplicationBuilder(QueryMitraApplication.class).run(args))
+                .isInstanceOf(StartupFailedException.class)
+                .hasMessageContaining("XAI_API_KEY");
+    }
+
+    @Test
     void refusesToStartAsRoot() {
         // Command-line style arguments, so they win over application.yml.
         String[] args = {
@@ -86,7 +89,8 @@ class AppIT {
                 "--querymitra.db.user=root",
                 "--querymitra.db.password=" + SampleDatabase.ROOT_PASSWORD,
                 "--querymitra.db.ssl-mode=REQUIRED",
-                "--querymitra.db.ssl-ca="};
+                "--querymitra.db.ssl-ca=",
+                "--querymitra.ai.api-key=test-key"};
         assertThatThrownBy(() -> new SpringApplicationBuilder(QueryMitraApplication.class).run(args))
                 .isInstanceOf(StartupFailedException.class)
                 .hasMessageContaining("not read-only");

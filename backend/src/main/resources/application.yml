@@ -7,12 +7,34 @@ spring:
     import:
       - optional:file:.env[.properties]
       - optional:file:../.env[.properties]
+  # LLM: xAI Grok through Spring AI's OpenAI-compatible client.
+  ai:
+    # We only use chat. Turn off the other OpenAI models Spring AI would set up.
+    model:
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+      decision: none
+    openai:
+      base-url: ${XAI_BASE_URL:https://api.x.ai/v1}
+      api-key: ${XAI_API_KEY:}
+      # Reasoning models can take a while on hard questions.
+      timeout: ${XAI_TIMEOUT:120s}
+      max-retries: 1
+      chat:
+        model: ${QM_SQL_MODEL:grok-4.7}
 
 server:
   # 127.0.0.1 = only this computer. Docker sets SERVER_ADDRESS=0.0.0.0 inside the container
   # and publishes the port on 127.0.0.1 only (see docker-compose.yml).
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: 8080
+  error:
+    # Our error messages are written for the user (e.g. "Please type a question."), so show them.
+    include-message: always
 
 querymitra:
   # Host headers we accept. Origins are the same values with http:// in front.
@@ -28,6 +50,15 @@ querymitra:
     connect-timeout-ms: ${DB_CONNECT_TIMEOUT_MS:5000}
     query-timeout-seconds: ${DB_QUERY_TIMEOUT_SECONDS:15}
     max-rows: ${DB_MAX_ROWS:1000}
+
+  ai:
+    api-key: ${XAI_API_KEY:}
+    sql-model: ${QM_SQL_MODEL:grok-4.7}
+    chart-model: ${QM_CHART_MODEL:grok-4.3}
+    today: ${QM_TODAY:}
+    max-schema-tables: ${QM_MAX_SCHEMA_TABLES:40}
+    max-schema-chars: ${QM_MAX_SCHEMA_CHARS:12000}
+    native-structured-output: ${QM_NATIVE_STRUCTURED_OUTPUT:true}
 
 logging:
   level:

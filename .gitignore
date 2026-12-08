@@ -75,3 +75,8 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ---------------------------------------------------------------
+# Built UI (made by "npm run build", served by Spring Boot)
+# ---------------------------------------------------------------
+backend/src/main/resources/static/

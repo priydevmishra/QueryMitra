@@ -36,7 +36,7 @@ public final class SampleDatabase {
 
     public static DbSettings settings(String user, String password, SslMode sslMode, String sslCa) {
         return new DbSettings(MYSQL.getHost(), MYSQL.getMappedPort(3306), "shop", user, password,
-                sslMode, sslCa, 3000, 15, 1000);
+                sslMode, sslCa, 10000, 15, 1000);
     }
 
     /** The read-only user, over TLS without certificate checks (fine for a local test container). */

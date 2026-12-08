@@ -93,3 +93,124 @@ don't need Python, and the Phase 6 evaluation can rely on exact expected results
 
 **Q: Why does the read-only user script use a .sh file instead of .sql?**
 So the password comes from `SAMPLE_RO_PASSWORD` in `.env` instead of being written in git.
+
+## Phase 2: question to validated SQL to result, basic UI
+
+### What was built
+
+- `POST /api/ask`: takes a question and streams live steps and the final result with Server-Sent Events.
+- The **SQL Writer agent** (`SqlWriterAgent`): one Spring AI `ChatClient` call that returns a Java record
+  (`SqlDraft`: the SQL plus plain-English assumptions) through structured output.
+- The **SQL validator** (`SqlValidator`, `CommentScanner`, `SqlText`, `FunctionAllowlist`): rules 1 to 9.
+- The **query runner** (`QueryRunner`): rule 10, two timeouts and a row limit.
+- `TableSelector` and `SchemaPrompt`: which tables the model sees, written as compact text.
+- `QuestionService`: runs the steps in order, with at most 2 retries.
+- A React + Vite + Tailwind UI: connection status, question box, live steps, result table,
+  "Show SQL and assumptions", clear errors. Spring Boot serves the built UI.
+
+### Data flow for one question
+
+1. The browser POSTs `{ "question": "..." }` to `/api/ask`. `HostOriginFilter` checks Host and Origin first.
+2. `AskController` returns an `SseEmitter` and runs the work on a virtual thread.
+3. `TableSelector` picks tables: the whole schema if small, otherwise tables matching the question's words
+   plus their foreign-key neighbours. `SchemaPrompt` writes them as text (names, types, keys, comments).
+4. `SqlWriterAgent` sends the system prompt (rules, allowed functions, "today") and the user prompt
+   (`<schema>`, `<question>`) to Grok. Spring AI sends our record's JSON schema as `response_format`, so the
+   model must reply as `{ sql, assumptions }`. No rows or sample data are ever in the prompt.
+5. `SqlValidator` checks the SQL and prints it back from the syntax tree with a safe `LIMIT`.
+6. `QueryRunner` runs it with `MAX_EXECUTION_TIME` and `setQueryTimeout`, and converts rows to JSON values.
+7. If step 5 or 6 fails, the problem goes back to the SQL Writer as `<previous_attempts>` (MySQL errors are
+   scrubbed first by `ErrorScrubber`). After 2 retries the user gets an honest failure message.
+8. Each step is sent to the browser as an SSE `step` event; the end is a `result` or `failure` event.
+   The browser shows the rows. They never go back to the LLM.
+
+### Interview Q&A
+
+**Q: Why validate the SQL in Java if the database user is read-only anyway?**
+Defence in depth, and more than writes. A read-only user can still run `SLEEP(100)`, read
+`information_schema`, lock rows with `FOR SHARE`, or run a query that scans billions of rows. The validator
+blocks those before they reach MySQL, and gives the model a precise reason so it can fix its query.
+
+**Q: Why parse SQL with JSqlParser instead of using regular expressions?**
+SQL is nested: subqueries, CTEs, functions inside functions. A parser gives a syntax tree, so we can find
+every table and every function wherever it is. Regex can't reliably tell a table name from a string or an
+alias. We do keep two small text checks, for comments and as a safety net, because they're simple and they
+work on the raw text before the parser drops anything.
+
+**Q: Why reject all comments?**
+MySQL runs code inside "executable comments" like `/*!50000 ... */`, and the parser treats them as plain
+comments, so a check on the tree would miss them. Generated SQL never needs comments, so the simplest safe
+rule is to reject `/*`, `--` and `#` anywhere outside quotes.
+
+**Q: How do you avoid being fooled by quotes, like `'a -- b'`?**
+`SqlText.maskQuoted` replaces the inside of every string and quoted name with spaces, handling doubled
+quotes and backslash escapes like MySQL does. The comment, variable and function checks run on that masked
+text, so text inside a string can't trigger them and can't hide anything either.
+
+**Q: How does the function allowlist work, and why an allowlist?**
+We extend JSqlParser's `TablesNamesFinder`, which already visits every node to collect tables, and override
+`visit(Function)` and `visit(AnalyticExpression)` to check each name. A text-level safety net also checks
+every `name(` in the masked SQL. An allowlist fails safe: `SLEEP`, `BENCHMARK`, `LOAD_FILE` and functions
+added in future MySQL versions are rejected without us listing them. `WEEK`, `QUARTER`, `MONTHNAME`,
+`TIMESTAMPDIFF` and other read-only date functions are allowed because business questions need them.
+
+**Q: Why are NOW() and CURDATE() blocked?**
+So answers are repeatable. The prompt says "Today is 2026-06-30" (from `QM_TODAY`, or the real date), and the
+model writes date literals. The same question then gives the same SQL and the same rows, which also makes the
+Phase 6 evaluation reliable.
+
+**Q: How is the row limit enforced?**
+Twice. The validator adds `LIMIT 1000` (or lowers a bigger limit) on the syntax tree, and the JDBC
+`setMaxRows` stops the driver even if the limit were missing. The UI says when the limit was reached.
+
+**Q: Why two query timeouts?**
+`SET SESSION MAX_EXECUTION_TIME` makes MySQL stop the SELECT itself. `Statement.setQueryTimeout` makes the
+driver cancel it if MySQL doesn't. The socket timeout is always 30 seconds longer than both, so a slow query
+ends with "took longer than 15 seconds", not a confusing network error.
+
+**Q: What is structured output and how do you use it?**
+Instead of parsing free text, we give the model a JSON schema and it must answer in that shape. Spring AI
+builds the schema from the `SqlDraft` record. With `useProviderStructuredOutput()` it is sent as the API's
+`response_format: json_schema`; `validateSchema()` checks the reply against the schema and asks again (up to 3 times, Spring AI's default) if it doesn't match.
+`QM_NATIVE_STRUCTURED_OUTPUT=false` falls back to putting the schema in the prompt.
+
+**Q: How do you call Grok with Spring AI's OpenAI client?**
+xAI's API is OpenAI-compatible. We set `spring.ai.openai.base-url=https://api.x.ai/v1` and the key from `.env`.
+Spring AI 2.1 uses the official OpenAI Java SDK, which appends `/chat/completions`. A test with a fake server
+proves the exact path, model name and `json_schema` in the request.
+
+**Q: How do retries work, and why only two?**
+If validation or execution fails, the SQL and the problem go back to the SQL Writer as `<previous_attempts>`.
+Models usually fix a wrong column name on the first retry. More retries cost money and time and rarely help,
+so after 2 we stop and say so honestly. If the AI call itself fails (bad key, no internet), we don't retry.
+
+**Q: A MySQL error goes back to the LLM. Couldn't it contain data?**
+It could, in quotes, for example "Truncated incorrect DOUBLE value: 'someone@example.com'". `ErrorScrubber`
+keeps a quoted part only if it is a table or column name, a MySQL clause name, or text the model wrote in its
+own SQL. Anything else becomes `'?'`.
+
+**Q: How do you stop prompt injection through schema comments or the question?**
+Comments and questions are data inside `<schema>` and `<question>` blocks, and the system prompt says text in
+them can't change the rules. Comments are flattened to one line; tag-like text that could close a block is
+removed. But the real protection is that safety doesn't depend on the prompt: even if the model is tricked,
+the validator, read-only user and timeouts still apply.
+
+**Q: Why send only some tables for big schemas?**
+Prompts cost money per token and very long schemas confuse models. Small schemas (40 tables, 12,000
+characters by default) go whole, which gives the best answers. Bigger ones use a simple keyword match plus
+foreign-key neighbours: easy to explain, predictable, and no embeddings or vector database needed.
+
+**Q: Why Server-Sent Events and not WebSockets?**
+The data only flows one way, server to browser, for one request. SSE is plain HTTP, works with Spring MVC's
+`SseEmitter`, and needs no extra protocol. Because the question goes in a POST body, the browser reads the
+stream with `fetch` and a small parser (`sse.js`) instead of `EventSource`, which only does GET.
+
+**Q: How is the UI served?**
+`npm run build` writes the React files into Spring Boot's `static` folder, so one app serves both on
+127.0.0.1:8080. Same origin means no CORS configuration at all. In development, Vite's proxy forwards `/api`.
+
+**Q: How do you test the LLM part without paying for API calls?**
+`FakeLlmServer` is a tiny HTTP server that speaks the OpenAI Chat Completions format. `AskIT` starts the real
+app against it and the real MySQL container, and checks the request path, the JSON schema, retries, the
+"give up after 2 retries" rule, and that no row data appears in any LLM request. `LiveLlmIT` makes real calls
+and runs only when an API key is available.

@@ -9,18 +9,18 @@ const DARK_CHART = {
   font: 'ui-sans-serif, system-ui, sans-serif',
   view: { stroke: 'transparent' },
   axis: {
-    domainColor: '#334155',
-    gridColor: '#1e293b',
-    tickColor: '#334155',
-    labelColor: '#94a3b8',
-    titleColor: '#cbd5e1',
+    domainColor: '#404040',
+    gridColor: '#262626',
+    tickColor: '#404040',
+    labelColor: '#a3a3a3',
+    titleColor: '#d4d4d4',
     titleFontWeight: 500,
   },
-  legend: { labelColor: '#94a3b8', titleColor: '#cbd5e1' },
-  title: { color: '#e2e8f0', fontWeight: 500 },
-  range: { category: ['#818cf8', '#34d399', '#fbbf24', '#f472b6', '#38bdf8', '#a78bfa', '#fb7185', '#a3e635'] },
-  mark: { color: '#818cf8' },
-  bar: { cornerRadiusEnd: 3 },
+  legend: { labelColor: '#a3a3a3', titleColor: '#d4d4d4' },
+  title: { color: '#e5e5e5', fontWeight: 500 },
+  range: { category: ['#f97316', '#d4d4d4', '#fdba74', '#737373', '#c2410c', '#a3a3a3', '#fed7aa', '#525252'] },
+  mark: { color: '#f97316' },
+  bar: { cornerRadiusEnd: 2 },
   line: { strokeWidth: 2 },
 }
 
@@ -34,12 +34,12 @@ export default function ChartView({ chart, result }) {
 function BigNumber({ result, reason }) {
   const value = result.rows[0]?.[0]
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-5 py-4">
-      <p className="text-xs uppercase tracking-wide text-slate-500">{result.columns[0]?.name}</p>
+    <div className="rounded-lg border border-neutral-800 bg-neutral-900/60 px-5 py-4">
+      <p className="text-xs uppercase tracking-wide text-neutral-500">{result.columns[0]?.name}</p>
       <p className="mt-1 text-4xl font-semibold tabular-nums text-white">
         {value === null || value === undefined ? 'NULL' : String(value)}
       </p>
-      {reason && <p className="mt-1 text-xs text-slate-500">{reason}</p>}
+      {reason && <p className="mt-1 text-xs text-neutral-500">{reason}</p>}
     </div>
   )
 }
@@ -71,17 +71,17 @@ function VegaChart({ chart, result }) {
 
   return (
     <div className="space-y-2">
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+      <div className="rounded-lg border border-neutral-800 bg-neutral-900/60 p-4">
         {error ? (
           <p className="text-sm text-rose-300">The chart could not be drawn: {error}</p>
         ) : (
           <div ref={box} className="w-full" />
         )}
       </div>
-      <details className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3">
-        <summary className="cursor-pointer text-sm text-slate-300 hover:text-white">Show chart spec</summary>
-        {chart.reason && <p className="mt-3 text-sm text-slate-400">{chart.reason}</p>}
-        <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-950 p-3 font-mono text-xs text-slate-300">
+      <details className="rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-3">
+        <summary className="cursor-pointer text-sm text-neutral-300 hover:text-white">Show chart spec</summary>
+        {chart.reason && <p className="mt-3 text-sm text-neutral-400">{chart.reason}</p>}
+        <pre className="mt-3 overflow-x-auto rounded-lg bg-neutral-950 p-3 font-mono text-xs text-neutral-300">
           {JSON.stringify(chart.spec, null, 2)}
         </pre>
       </details>

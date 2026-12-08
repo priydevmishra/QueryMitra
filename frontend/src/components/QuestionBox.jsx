@@ -12,7 +12,7 @@ export default function QuestionBox({ onAsk, busy }) {
   return (
     <form
       onSubmit={submit}
-      className="flex items-end gap-2 rounded-xl border border-slate-700/70 bg-slate-900 p-2 shadow-lg shadow-black/20 focus-within:border-indigo-500/60"
+      className="flex items-end gap-2 rounded-lg border border-neutral-700/70 bg-neutral-900 p-2 focus-within:border-orange-500/60"
     >
       <textarea
         value={question}
@@ -23,13 +23,13 @@ export default function QuestionBox({ onAsk, busy }) {
         maxLength={1000}
         rows={2}
         placeholder="Which 5 cities had the most revenue last month?"
-        className="flex-1 resize-none bg-transparent px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:outline-none"
+        className="flex-1 resize-none bg-transparent px-3 py-2 text-neutral-100 placeholder:text-neutral-500 focus:outline-none"
         aria-label="Question"
       />
       <button
         type="submit"
         disabled={busy || !question.trim()}
-        className="rounded-lg bg-indigo-500 px-5 py-2 text-sm font-medium text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+        className="rounded-lg bg-orange-500 px-5 py-2 text-sm font-semibold text-neutral-950 transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-neutral-700 disabled:text-neutral-400"
       >
         {busy ? 'Working…' : 'Ask'}
       </button>

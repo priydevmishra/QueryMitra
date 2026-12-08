@@ -12,8 +12,8 @@ export default function ClarifyButtons({ clarification, onAnswer, busy }) {
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-5">
-      <p className="font-medium text-indigo-200">{clarifyQuestion}</p>
+    <div className="space-y-4 rounded-lg border border-orange-500/30 bg-orange-500/5 p-5">
+      <p className="font-medium text-orange-200">{clarifyQuestion}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {options.map((option) => (
           <button
@@ -21,10 +21,10 @@ export default function ClarifyButtons({ clarification, onAnswer, busy }) {
             type="button"
             disabled={busy}
             onClick={() => onAnswer(`${option.label}: ${option.meaning}`)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-left text-sm transition hover:border-indigo-400/60 hover:bg-slate-800 disabled:opacity-50"
+            className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-left text-sm transition hover:border-orange-400/60 hover:bg-neutral-800 disabled:opacity-50"
           >
-            <span className="block font-medium text-slate-100">{option.label}</span>
-            <span className="block text-xs text-slate-400">{option.meaning}</span>
+            <span className="block font-medium text-neutral-100">{option.label}</span>
+            <span className="block text-xs text-neutral-400">{option.meaning}</span>
           </button>
         ))}
       </div>
@@ -34,13 +34,13 @@ export default function ClarifyButtons({ clarification, onAnswer, busy }) {
           onChange={(e) => setText(e.target.value)}
           maxLength={300}
           placeholder="Or say what you mean in your own words"
-          className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-500/60 focus:outline-none"
+          className="flex-1 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-orange-500/60 focus:outline-none"
           aria-label="Your own answer"
         />
         <button
           type="submit"
           disabled={busy || !text.trim()}
-          className="rounded-lg bg-indigo-500 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-400 disabled:bg-slate-700 disabled:text-slate-400"
+          className="rounded-lg bg-orange-500 px-4 py-1.5 text-sm font-semibold text-neutral-950 hover:bg-orange-400 disabled:bg-neutral-700 disabled:text-neutral-400"
         >
           Answer
         </button>

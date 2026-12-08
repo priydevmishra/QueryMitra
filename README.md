@@ -159,6 +159,26 @@ Set `QM_GLOSSARY_FILE=glossary.txt` in `.env` (the included `glossary.txt` is an
 database: edit it for your own). The terms go to the SQL Writer and Verifier as data. They can't change any
 safety rule. Limits: 100 terms, 500 characters per definition. The UI shows the terms under "Glossary".
 
+## Other model providers
+
+QueryMitra talks to any OpenAI-compatible chat API. The address, key and model names are all in `.env`:
+
+| Provider | `XAI_BASE_URL` | `QM_SQL_MODEL` / `QM_CHART_MODEL` |
+|---|---|---|
+| xAI (default) | `https://api.x.ai/v1` | `grok-4.7` / `grok-4.3` |
+| OpenRouter | `https://openrouter.ai/api/v1` | `x-ai/grok-4.7` / `x-ai/grok-4.3` |
+| Ollama on your computer | `http://host.docker.internal:11434/v1` (in Docker) | a model you have pulled, like `gpt-oss:20b` |
+
+With a local model such as [Ollama](https://ollama.com), nothing leaves your network, not even the question or
+the schema. `XAI_API_KEY` must not be empty, so put any text there (`ollama`). Notes:
+
+- Local models are usually less accurate than large hosted ones. Run the [evaluation](#accuracy) with your model.
+- If the model fails to return valid JSON, set `QM_NATIVE_STRUCTURED_OUTPUT=false`.
+- `QM_MAX_TOKENS` (default 8000) caps each reply. OpenRouter checks your credits against it.
+
+The automated tests use a fake model server. To check a real provider, run `LiveLlmIT` and the evaluation with
+your `.env`.
+
 ## Privacy
 
 What is sent to xAI with each question:

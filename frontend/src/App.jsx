@@ -10,6 +10,9 @@ import ClarifyButtons from './components/ClarifyButtons.jsx'
 import ChartView from './components/ChartView.jsx'
 import HistoryPanel from './components/HistoryPanel.jsx'
 import GlossaryPanel from './components/GlossaryPanel.jsx'
+import WelcomeDialog from './components/WelcomeDialog.jsx'
+
+const WELCOME_SEEN = 'querymitra.welcomeSeen'
 
 export default function App() {
   const [status, setStatus] = useState(null)
@@ -25,12 +28,19 @@ export default function App() {
   const [current, setCurrent] = useState({ question: '', clarifications: [] })
   const [history, setHistory] = useState([])
   const [glossary, setGlossary] = useState(null)
+  const [schema, setSchema] = useState(null)
+  // The welcome dialog opens on the first visit only; the browser remembers that it was seen.
+  const [showWelcome, setShowWelcome] = useState(() => localStorage.getItem(WELCOME_SEEN) !== '1')
 
   useEffect(() => {
     fetch('/api/status')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then(setStatus)
       .catch((e) => setStatusError(e.message))
+    fetch('/api/schema')
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setSchema)
+      .catch(() => setSchema(null))
     fetch('/api/glossary')
       .then((r) => (r.ok ? r.json() : null))
       .then(setGlossary)
@@ -45,7 +55,11 @@ export default function App() {
       .catch(() => setHistory([]))
   }
 
-  // A step event either updates the running step with the same id, or adds a new line.
+  function closeWelcome() {
+    localStorage.setItem(WELCOME_SEEN, '1')
+    setShowWelcome(false)
+  }
+
   // A step event either finishes the running step with the same id, or adds a new line.
   // We note when each step started and ended, for the live timer.
   function addStep(step) {
@@ -87,9 +101,16 @@ export default function App() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
       <header className="space-y-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">QueryMitra</h1>
-          <p className="text-sm text-slate-400">Ask your MySQL database in plain English.</p>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-white">
+              Query<span className="text-orange-500">Mitra</span>
+            </h1>
+            <p className="text-sm text-neutral-400">Ask your MySQL database in plain English.</p>
+          </div>
+          <button type="button" onClick={() => setShowWelcome(true)} className="text-xs text-neutral-500 hover:text-orange-400">
+            About
+          </button>
         </div>
         <ConnectionStatus status={status} error={statusError} />
       </header>
@@ -97,7 +118,7 @@ export default function App() {
       <QuestionBox onAsk={ask} busy={busy} />
 
       {steps.length > 0 && (
-        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+        <section className="rounded-lg border border-neutral-800 bg-neutral-900/60 p-5">
           <AgentSteps steps={steps} />
         </section>
       )}
@@ -119,10 +140,22 @@ export default function App() {
         </section>
       )}
 
-      <footer className="space-y-3 border-t border-slate-800 pt-6">
+      <footer className="space-y-3 border-t border-neutral-800 pt-6">
         <GlossaryPanel glossary={glossary} />
         <HistoryPanel entries={history} busy={busy} onAskAgain={ask} />
       </footer>
+
+      {showWelcome && status && (
+        <WelcomeDialog
+          status={status}
+          schema={schema}
+          onClose={closeWelcome}
+          onTry={(question) => {
+            closeWelcome()
+            ask(question)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -1,0 +1,7 @@
+# Normalise text files in git, and keep Unix line endings for files that run inside Linux
+# containers. A Windows (CRLF) line ending breaks shell scripts in Docker.
+* text=auto
+*.sh text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf
+docker-compose.yml text eol=lf

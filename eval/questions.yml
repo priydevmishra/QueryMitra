@@ -1,0 +1,195 @@
+# QueryMitra evaluation: 30 questions about the sample database, with checked expected results.
+#
+# - sql: a reference query written by hand. EvalReferenceIT runs it and checks it gives `expected`,
+#   so the expected values are proven against the real sample data.
+# - expected: the rows a correct answer must contain. Results are compared, not SQL text.
+#   Column names and row order don't matter; extra columns in the answer are allowed.
+# - clarify: for ambiguous questions. The model must ask a clarifying question first (never guess);
+#   the evaluation then answers with this text and compares the final result.
+# - Dates: "today" is 2026-06-30 (QM_TODAY). "Revenue" is defined in glossary.txt.
+
+questions:
+  - id: c01
+    question: "How many customers are there?"
+    sql: "SELECT COUNT(*) FROM customers"
+    expected:
+      - [60]
+  - id: c02
+    question: "How many orders were placed in May 2026?"
+    sql: "SELECT COUNT(*) FROM orders WHERE order_date >= '2026-05-01' AND order_date < '2026-06-01'"
+    expected:
+      - [69]
+  - id: c03
+    question: "How many orders were cancelled?"
+    sql: "SELECT COUNT(*) FROM orders WHERE status = 'cancelled'"
+    expected:
+      - [46]
+  - id: c04
+    question: "How many products are in the Electronics category?"
+    sql: "SELECT COUNT(*) FROM products WHERE category = 'Electronics'"
+    expected:
+      - [6]
+  - id: c05
+    question: "How many business customers do we have?"
+    sql: "SELECT COUNT(*) FROM customers WHERE segment = 'business'"
+    expected:
+      - [12]
+  - id: c06
+    question: "How many customers are there in each city?"
+    sql: "SELECT city, COUNT(*) FROM customers GROUP BY city"
+    expected:
+      - ["Hyderabad", 12]
+      - ["Kolkata", 5]
+      - ["Mumbai", 3]
+      - ["Bengaluru", 11]
+      - ["Pune", 6]
+      - ["Delhi", 13]
+      - ["Jaipur", 6]
+      - ["Chennai", 4]
+  - id: c07
+    question: "Which city has the most customers?"
+    sql: "SELECT city FROM customers GROUP BY city ORDER BY COUNT(*) DESC LIMIT 1"
+    expected:
+      - ["Delhi"]
+  - id: c08
+    question: "What was the total revenue in 2025?"
+    sql: "SELECT ROUND(SUM(o.quantity * o.unit_price - o.discount), 2) FROM orders o WHERE o.status IN ('shipped', 'delivered') AND o.order_date >= '2025-01-01' AND o.order_date < '2026-01-01'"
+    expected:
+      - [239675.0]
+  - id: c09
+    question: "What is the revenue for each product category?"
+    sql: "SELECT p.category, ROUND(SUM(o.quantity * o.unit_price - o.discount), 2) FROM orders o JOIN products p ON p.product_id = o.product_id WHERE o.status IN ('shipped', 'delivered') GROUP BY p.category"
+    expected:
+      - ["Home", 95916.0]
+      - ["Books", 36339.0]
+      - ["Sports", 142348.0]
+      - ["Clothing", 149092.0]
+      - ["Electronics", 297730.0]
+  - id: c10
+    question: "What are the top 3 products by revenue?"
+    sql: "SELECT p.name, ROUND(SUM(o.quantity * o.unit_price - o.discount), 2) AS r FROM orders o JOIN products p ON p.product_id = o.product_id WHERE o.status IN ('shipped', 'delivered') GROUP BY p.product_id, p.name ORDER BY r DESC LIMIT 3"
+    expected:
+      - ["Smartwatch", 112881.0]
+      - ["Running Shoes", 58733.0]
+      - ["Bluetooth Speaker", 58119.0]
+  - id: c11
+    question: "How many orders did each product category get in 2026?"
+    sql: "SELECT p.category, COUNT(*) FROM orders o JOIN products p ON p.product_id = o.product_id WHERE o.order_date >= '2026-01-01' AND o.order_date < '2027-01-01' GROUP BY p.category"
+    expected:
+      - ["Home", 52]
+      - ["Sports", 58]
+      - ["Electronics", 66]
+      - ["Clothing", 45]
+      - ["Books", 42]
+  - id: c12
+    question: "What was the average order value in 2025?"
+    sql: "SELECT ROUND(SUM(o.quantity * o.unit_price - o.discount) / COUNT(*), 2) FROM orders o WHERE o.status IN ('shipped', 'delivered') AND o.order_date >= '2025-01-01' AND o.order_date < '2026-01-01'"
+    expected:
+      - [2549.73]
+  - id: c13
+    question: "How many visits came from ads?"
+    sql: "SELECT COUNT(*) FROM visits WHERE source = 'ads'"
+    expected:
+      - [370]
+  - id: c14
+    question: "How many visits were there from each device type?"
+    sql: "SELECT device, COUNT(*) FROM visits GROUP BY device"
+    expected:
+      - ["mobile", 945]
+      - ["desktop", 449]
+      - ["tablet", 106]
+  - id: c15
+    question: "How many payment attempts failed?"
+    sql: "SELECT COUNT(*) FROM payments WHERE status = 'failed'"
+    expected:
+      - [41]
+  - id: c16
+    question: "What is the total amount of successful payments for each payment method?"
+    sql: "SELECT method, ROUND(SUM(amount), 2) FROM payments WHERE status = 'success' GROUP BY method"
+    expected:
+      - ["upi", 337673.0]
+      - ["card", 133928.0]
+      - ["cod", 141857.0]
+      - ["wallet", 160247.0]
+      - ["netbanking", 153261.0]
+  - id: c17
+    question: "How many customers signed up in 2026?"
+    sql: "SELECT COUNT(*) FROM customers WHERE signup_date >= '2026-01-01' AND signup_date < '2027-01-01'"
+    expected:
+      - [16]
+  - id: c18
+    question: "How many products are still being sold?"
+    sql: "SELECT COUNT(*) FROM products WHERE is_active = 1"
+    expected:
+      - [23]
+  - id: c19
+    question: "Which product has the highest list price?"
+    sql: "SELECT name FROM products ORDER BY price DESC LIMIT 1"
+    expected:
+      - ["Smartwatch"]
+  - id: c20
+    question: "How many different customers have placed at least one order?"
+    sql: "SELECT COUNT(DISTINCT customer_id) FROM orders"
+    expected:
+      - [60]
+  - id: c21
+    question: "How many orders were returned in 2025?"
+    sql: "SELECT COUNT(*) FROM orders WHERE status = 'returned' AND order_date >= '2025-01-01' AND order_date < '2026-01-01'"
+    expected:
+      - [18]
+  - id: c22
+    question: "What was the revenue last month?"
+    sql: "SELECT ROUND(SUM(o.quantity * o.unit_price - o.discount), 2) FROM orders o WHERE o.status IN ('shipped', 'delivered') AND o.order_date >= '2026-05-01' AND o.order_date < '2026-06-01'"
+    expected:
+      - [129070.0]
+  - id: a01
+    question: "Who are our best customers?"
+    clarify: "The customers with the most orders, counting orders of any status. Show the top 2."
+    sql: "SELECT c.name, COUNT(*) AS n FROM orders o JOIN customers c ON c.customer_id = o.customer_id GROUP BY c.customer_id, c.name ORDER BY n DESC LIMIT 2"
+    expected:
+      - ["Sneha Das", 12]
+      - ["Sneha Verma", 11]
+  - id: a02
+    question: "What is our top product?"
+    clarify: "Most units sold (sum of quantity), counting only delivered orders."
+    sql: "SELECT p.name, SUM(o.quantity) AS u FROM orders o JOIN products p ON p.product_id = o.product_id WHERE o.status = 'delivered' GROUP BY p.product_id, p.name ORDER BY u DESC LIMIT 1"
+    expected:
+      - ["Wireless Earbuds", 23]
+  - id: a03
+    question: "Which was our best month?"
+    clarify: "The calendar month with the highest revenue."
+    sql: "SELECT ROUND(SUM(o.quantity * o.unit_price - o.discount), 2) AS r FROM orders o WHERE o.status IN ('shipped', 'delivered') GROUP BY DATE_FORMAT(o.order_date, '%Y-%m') ORDER BY r DESC LIMIT 1"
+    expected:
+      - [141118.0]
+  - id: a04
+    question: "Which city is doing best?"
+    clarify: "The city with the highest revenue."
+    sql: "SELECT c.city FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE o.status IN ('shipped', 'delivered') GROUP BY c.city ORDER BY SUM(o.quantity * o.unit_price - o.discount) DESC LIMIT 1"
+    expected:
+      - ["Hyderabad"]
+  - id: a05
+    question: "What is the most popular category?"
+    clarify: "The category with the most orders, not counting cancelled orders."
+    sql: "SELECT p.category FROM orders o JOIN products p ON p.product_id = o.product_id WHERE o.status <> 'cancelled' GROUP BY p.category ORDER BY COUNT(*) DESC LIMIT 1"
+    expected:
+      - ["Electronics"]
+  - id: a06
+    question: "Who are our biggest customers?"
+    clarify: "The 3 customers who brought the most revenue."
+    sql: "SELECT c.name FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE o.status IN ('shipped', 'delivered') GROUP BY c.customer_id, c.name ORDER BY SUM(o.quantity * o.unit_price - o.discount) DESC LIMIT 3"
+    expected:
+      - ["Meera Singh"]
+      - ["Priya Patel"]
+      - ["Riya Iyer"]
+  - id: a07
+    question: "How big is an average order?"
+    clarify: "The average number of units (quantity) per order, over all orders."
+    sql: "SELECT ROUND(AVG(quantity), 2) FROM orders"
+    expected:
+      - [1.43]
+  - id: a08
+    question: "How many sales did we have last year?"
+    clarify: "The number of delivered orders in 2025."
+    sql: "SELECT COUNT(*) FROM orders WHERE status = 'delivered' AND order_date >= '2025-01-01' AND order_date < '2026-01-01'"
+    expected:
+      - [87]

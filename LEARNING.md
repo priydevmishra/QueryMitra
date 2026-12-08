@@ -403,3 +403,65 @@ matter. A big schema can be thousands of columns, so there we pick the relevant 
 **Q: What happens if saving history fails?**
 The recorder catches and logs the error. The user still gets the answer: history is a convenience, not part of
 answering.
+
+## Phase 6: evaluation, README, license
+
+### What was built
+
+- `eval/questions.yml`: 30 questions about the sample database. 22 are clear; 8 are ambiguous ("best
+  customers", "top product", "best month"...) and come with the answer a user would type when asked.
+  Each question has a hand-written reference SQL and the expected rows.
+- `EvalReferenceIT` (no LLM): every reference query passes our validator, runs as the read-only user, and gives
+  exactly the expected rows. So the expected answers are proven, not typed in by hand.
+- `ResultMatcher`: compares result rows, not SQL text. Row order, column names and extra columns don't
+  matter; numbers may differ by 0.01.
+- `EvalIT` (real model, opt-in with `-Dqm.eval=true`): asks each question through the real `QuestionService`,
+  answers clarifying questions with the text from the file, and writes `eval/report.md` with accuracy for
+  clear and ambiguous questions, each failure, and the SQL.
+- README with beginner setup, how to connect your own database, privacy note, security, limitations. MIT license.
+
+### Data flow of the evaluation
+
+1. Load the 30 cases from the YAML file.
+2. For each case, call `QuestionService.ask` directly (no HTTP) and collect the events.
+3. Clear question: a clarifying question counts as a miss; otherwise compare the rows.
+4. Ambiguous question: no clarifying question means the model guessed, a miss. Otherwise send our answer as a
+   clarification and compare the rows of the final result.
+5. Write the summary and per-question table to `eval/report.md`.
+
+### Interview Q&A
+
+**Q: Why compare results instead of SQL text?**
+The same answer can be written in many ways: `JOIN` or subquery, `COUNT(*)` or `COUNT(id)`, different aliases.
+Comparing text would mark correct queries as wrong. What the user cares about is the numbers, so we run the
+query and compare rows. This is called execution accuracy.
+
+**Q: Why allow extra columns and any row order?**
+"Top 3 products by revenue" can correctly return product names only, or names plus revenue, in any order of
+columns. The matcher tries to find the expected columns among the answer's columns. Row order is ignored
+because the question usually doesn't ask for one; "top 3" is still checked because the set of rows must
+match exactly, with no extra rows.
+
+**Q: How do you know the expected answers are right?**
+They're the output of reference queries I wrote and reviewed, and `EvalReferenceIT` reruns those queries on
+every build. If the sample data or a query changes, that test fails before any accuracy number is reported.
+For "top N" questions I picked N so there are no ties, otherwise two answers could both be correct.
+
+**Q: How do you evaluate ambiguous questions?**
+Two parts: the model must ask (guessing is wrong, because the project's rule is "never guess when the meaning
+changes the answer"), and after we answer like a user would, the result must be correct. The report counts
+both "guessed instead of asking" and "asked when not needed", because both are real failure modes.
+
+**Q: Why isn't the evaluation part of the normal test run?**
+It calls a paid API, takes minutes, and its result varies between runs because the model isn't
+deterministic. Normal tests must be free, fast and repeatable, so they use a fake model. The evaluation is a
+measurement you run on purpose.
+
+**Q: What are the limits of 30 questions?**
+It's a small, single-database sample, so the accuracy number has a wide error margin (one question is more than
+3 percentage points). It's good for catching regressions when you change a prompt, not for claiming a
+general accuracy. A bigger, more varied set would be the next step.
+
+**Q: Why MIT?**
+It's short and permissive: anyone can use, change and share the code, including commercially, as long as the
+license text stays. That suits a small open-source tool meant to be learned from.

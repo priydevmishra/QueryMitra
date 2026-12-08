@@ -1,14 +1,19 @@
 package com.querymitra.api;
 
 import com.querymitra.agent.SqlWriter;
+import com.querymitra.demo.DemoLimiter;
+import com.querymitra.demo.DemoSettings;
+import com.querymitra.demo.Visitor;
 import com.querymitra.history.HistoryRecorder;
 import com.querymitra.history.HistoryStore;
 import com.querymitra.service.AskEvent;
 import com.querymitra.service.QuestionService;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -36,11 +41,15 @@ public class AskController {
 
     private final QuestionService questions;
     private final HistoryStore history;
+    private final DemoSettings demo;
+    private final DemoLimiter limiter;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    public AskController(QuestionService questions, HistoryStore history) {
+    public AskController(QuestionService questions, HistoryStore history, DemoSettings demo, DemoLimiter limiter) {
         this.questions = questions;
         this.history = history;
+        this.demo = demo;
+        this.limiter = limiter;
     }
 
     /**
@@ -52,7 +61,7 @@ public class AskController {
     }
 
     @PostMapping(path = "/ask", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter ask(@RequestBody AskRequest request) {
+    public SseEmitter ask(@RequestBody AskRequest request, HttpServletRequest http) {
         String question = request.question() == null ? "" : request.question().strip();
         if (question.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please type a question.");
@@ -75,9 +84,23 @@ public class AskController {
             }
         }
 
+        if (demo.enabled()) {
+            // Public demo: every request counts, answers to clarifying questions too,
+            // because each one costs AI calls.
+            Visitor visitor = Visitor.of(http, demo);
+            DemoLimiter.Decision decision = limiter.tryAsk(visitor.ip(), visitor.device());
+            if (!decision.allowed()) {
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, decision.message());
+            }
+        }
+
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        // Every event goes to the browser; the recorder also saves the outcome to history.
-        HistoryRecorder events = new HistoryRecorder(history, question, clarifications, event -> send(emitter, event));
+        Consumer<AskEvent> toBrowser = event -> send(emitter, event);
+        // Every event goes to the browser. On your own computer the recorder also saves the outcome
+        // to history; the public demo keeps no history, so visitors never see each other's questions.
+        Consumer<AskEvent> events = demo.enabled()
+                ? toBrowser
+                : new HistoryRecorder(history, question, clarifications, toBrowser);
         executor.submit(() -> {
             try {
                 questions.ask(question, clarifications, events);

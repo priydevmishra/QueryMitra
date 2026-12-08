@@ -465,3 +465,56 @@ general accuracy. A bigger, more varied set would be the next step.
 **Q: Why MIT?**
 It's short and permissive: anyone can use, change and share the code, including commercially, as long as the
 license text stays. That suits a small open-source tool meant to be learned from.
+
+## Public demo deployment (TiDB Cloud + Render + Vercel)
+
+### What was built
+
+- `QM_DEMO_MODE`: 10 questions per visitor per 24 hours (counted per IP address and per browser id),
+  200 for everyone together, no shared history, database host and user hidden. Off on your own computer.
+- `DemoLimiter`: in-memory counters with a 24-hour window. `Visitor` reads the IP (from
+  `CF-Connecting-IP` on Render) and the browser's random id (`X-QM-Device` header).
+- `HostOriginFilter` now also accepts an exact list of other sites (`QM_ALLOWED_ORIGINS`) and answers
+  their CORS preflight. Still no wildcard.
+- The UI reads `VITE_API_BASE_URL` at build time, so it can live on Vercel while the API is on Render.
+- `render.yaml` (Render Blueprint), `frontend/vercel.json`, `docs/DEPLOY.md`.
+- TiDB support, found by testing against TiDB in Docker: `DB_READ_ONLY_SESSION=false` (TiDB refuses
+  `SET SESSION TRANSACTION READ ONLY`) and a missing `@@mandatory_roles` counts as "no mandatory roles".
+
+### Data flow in demo mode
+
+1. The browser on Vercel sends `POST https://api.../api/ask` with its `Origin` and `X-QM-Device` headers.
+   Because it is another site with a custom header, the browser first sends an `OPTIONS` preflight.
+2. `HostOriginFilter` checks the Host and that the Origin is in the allowed list, then answers the preflight
+   (or adds `Access-Control-Allow-Origin` to the real answer).
+3. `AskController` asks `DemoLimiter` if this IP and browser still have questions. If not: HTTP 429 with a
+   clear message. If yes: the normal flow runs, but nothing is written to history.
+
+### Interview Q&A
+
+**Q: Why count by IP and by browser id, and why also a daily total?**
+IP alone blocks a whole office or college behind one address too early, and can be changed with a VPN. A
+browser id alone is reset by clearing site data. Using both makes casual abuse harder. Neither is
+unbreakable, so the daily total is the real guarantee: one day can never cost more than about 200
+questions, whatever someone does.
+
+**Q: Why not trust `X-Forwarded-For`?**
+On Render the visitor can send their own `X-Forwarded-For` and the proxy only appends to it, so the first
+entry can be faked. Render's network (Cloudflare) overwrites `CF-Connecting-IP`, so that header is the one
+to trust there. The header name is a setting, empty by default (use the connection address).
+
+**Q: What is a CORS preflight and why do we answer it ourselves?**
+Before a cross-site request with JSON or a custom header, the browser sends `OPTIONS` asking "may this site
+call you with these methods and headers?". The server must answer with `Access-Control-Allow-*` headers.
+We answer it in the same filter that checks Host and Origin, so all the "who may call us" rules are in one
+small class. We echo back only an exact allowed origin, never `*`.
+
+**Q: Why keep counts in memory instead of a database?**
+It is a demo, the counts only need to last a day, and the free Render plan has no persistent disk. A
+restart resets the counts, which is acceptable because the provider's spending limit stays as a hard stop.
+For a real product you would use Redis or a database and add login.
+
+**Q: How did you find the TiDB problems?**
+By running the real Docker image against TiDB in Docker instead of assuming "MySQL compatible" means
+identical. Startup failed twice with clear messages (`READ ONLY has only noop implementation`, `Unknown
+system variable 'mandatory_roles'`), and both fixes are small and explained in code comments.

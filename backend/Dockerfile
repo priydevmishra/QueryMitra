@@ -23,6 +23,8 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN useradd --system --uid 10001 querymitra && mkdir /app/data && chown querymitra /app/data
 COPY --from=build /build/target/querymitra-*.jar app.jar
+# The sample glossary, so a server (like Render) has it too. docker-compose mounts your own copy over it.
+COPY glossary.txt /app/glossary.txt
 USER querymitra
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

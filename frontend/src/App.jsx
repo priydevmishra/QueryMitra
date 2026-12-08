@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { postEvents } from './sse.js'
+import { getJson } from './api.js'
 import ConnectionStatus from './components/ConnectionStatus.jsx'
 import QuestionBox from './components/QuestionBox.jsx'
 import AgentSteps from './components/AgentSteps.jsx'
@@ -29,30 +30,35 @@ export default function App() {
   const [history, setHistory] = useState([])
   const [glossary, setGlossary] = useState(null)
   const [schema, setSchema] = useState(null)
+  // Public demo: { enabled, questionsPerClient, remaining }. On your own computer enabled is false.
+  const [demo, setDemo] = useState(null)
   // The welcome dialog opens on the first visit only; the browser remembers that it was seen.
   const [showWelcome, setShowWelcome] = useState(() => localStorage.getItem(WELCOME_SEEN) !== '1')
 
   useEffect(() => {
-    fetch('/api/status')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    getJson('/api/status')
       .then(setStatus)
       .catch((e) => setStatusError(e.message))
-    fetch('/api/schema')
-      .then((r) => (r.ok ? r.json() : null))
+    getJson('/api/schema')
       .then(setSchema)
       .catch(() => setSchema(null))
-    fetch('/api/glossary')
-      .then((r) => (r.ok ? r.json() : null))
+    getJson('/api/glossary')
       .then(setGlossary)
       .catch(() => setGlossary(null))
     loadHistory()
+    loadDemo()
   }, [])
 
   function loadHistory() {
-    fetch('/api/history')
-      .then((r) => (r.ok ? r.json() : []))
+    getJson('/api/history')
       .then(setHistory)
       .catch(() => setHistory([]))
+  }
+
+  function loadDemo() {
+    getJson('/api/demo')
+      .then(setDemo)
+      .catch(() => setDemo(null))
   }
 
   function closeWelcome() {
@@ -95,6 +101,7 @@ export default function App() {
     } finally {
       setBusy(false)
       loadHistory() // the server saved this question; show it in the list
+      if (demo?.enabled) loadDemo() // one question fewer left
     }
   }
 
@@ -113,6 +120,15 @@ export default function App() {
           </button>
         </div>
         <ConnectionStatus status={status} error={statusError} />
+        {demo?.enabled && (
+          <p className="text-xs text-neutral-500">
+            Public demo on sample data:{' '}
+            <span className={demo.remaining === 0 ? 'text-orange-400' : 'text-neutral-300'}>
+              {demo.remaining} of {demo.questionsPerClient} questions left
+            </span>{' '}
+            for the next 24 hours.
+          </p>
+        )}
       </header>
 
       <QuestionBox onAsk={ask} busy={busy} />
@@ -142,13 +158,15 @@ export default function App() {
 
       <footer className="space-y-3 border-t border-neutral-800 pt-6">
         <GlossaryPanel glossary={glossary} />
-        <HistoryPanel entries={history} busy={busy} onAskAgain={ask} />
+        {/* The public demo keeps no history, so visitors never see each other's questions. */}
+        {!demo?.enabled && <HistoryPanel entries={history} busy={busy} onAskAgain={ask} />}
       </footer>
 
       {showWelcome && status && (
         <WelcomeDialog
           status={status}
           schema={schema}
+          demo={demo}
           onClose={closeWelcome}
           onTry={(question) => {
             closeWelcome()

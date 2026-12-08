@@ -97,9 +97,10 @@ class LiveLlmIT {
         List<AskEvent> events = new ArrayList<>();
         questions.ask("How many orders were placed in May 2026?", List.of(), events::add);
 
-        AskEvent last = events.get(events.size() - 1);
-        assertThat(last).as("events: %s", events).isInstanceOf(AskEvent.Result.class);
-        AskEvent.Result result = (AskEvent.Result) last;
+        // The result comes before the chart event, so look for it instead of taking the last event.
+        AskEvent.Result result = events.stream()
+                .filter(AskEvent.Result.class::isInstance).map(AskEvent.Result.class::cast)
+                .findFirst().orElseThrow(() -> new AssertionError("No result in events: " + events));
         assertThat(((Number) result.result().rows().get(0).get(0)).longValue()).isEqualTo(expected);
     }
 }

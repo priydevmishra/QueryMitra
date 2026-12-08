@@ -31,14 +31,19 @@ server:
   # 127.0.0.1 = only this computer. Docker sets SERVER_ADDRESS=0.0.0.0 inside the container
   # and publishes the port on 127.0.0.1 only (see docker-compose.yml).
   address: ${SERVER_ADDRESS:127.0.0.1}
-  port: 8080
+  # Render and similar hosts tell the app which port to use in PORT.
+  port: ${PORT:8080}
   error:
     # Our error messages are written for the user (e.g. "Please type a question."), so show them.
     include-message: always
 
 querymitra:
-  # Host headers we accept. Origins are the same values with http:// in front.
-  allowed-hosts: localhost:8080,127.0.0.1:8080
+  # Host headers we accept. The page may also come from these hosts (http:// or https://).
+  # On a public server, set QM_ALLOWED_HOSTS to its name, like querymitra.onrender.com
+  allowed-hosts: ${QM_ALLOWED_HOSTS:localhost:8080,127.0.0.1:8080}
+  # Other sites whose pages may call the API, like https://querymitra.vercel.app
+  # Exact addresses, comma separated. Empty on your own computer.
+  allowed-origins: ${QM_ALLOWED_ORIGINS:}
   db:
     host: ${DB_HOST:127.0.0.1}
     port: ${DB_PORT:3306}
@@ -50,11 +55,20 @@ querymitra:
     connect-timeout-ms: ${DB_CONNECT_TIMEOUT_MS:5000}
     query-timeout-seconds: ${DB_QUERY_TIMEOUT_SECONDS:15}
     max-rows: ${DB_MAX_ROWS:1000}
+    # Ask MySQL for read-only transactions too. Set false for TiDB, which doesn't support it.
+    read-only-session: ${DB_READ_ONLY_SESSION:true}
 
   # Optional file with business terms, like "revenue: ...". Empty = no glossary.
   glossary-file: ${QM_GLOSSARY_FILE:}
   # Folder for the history database file (history.mv.db). Only questions and SQL are saved, never rows.
   history-dir: ${QM_HISTORY_DIR:./data}
+
+  # Public demo mode: question limits, no shared history. Off on your own computer.
+  demo:
+    enabled: ${QM_DEMO_MODE:false}
+    questions-per-client: ${QM_DEMO_QUESTIONS_PER_CLIENT:10}
+    questions-per-day: ${QM_DEMO_QUESTIONS_PER_DAY:200}
+    client-ip-header: ${QM_CLIENT_IP_HEADER:}
 
   ai:
     api-key: ${XAI_API_KEY:}

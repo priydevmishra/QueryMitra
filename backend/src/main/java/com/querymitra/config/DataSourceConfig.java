@@ -3,6 +3,7 @@ package com.querymitra.config;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import java.nio.file.Path;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -10,13 +11,23 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class DataSourceConfig {
 
+    /**
+     * @param readOnlySession also ask the server for read-only transactions (DB_READ_ONLY_SESSION).
+     *                        TiDB refuses that command, so turn it off for TiDB. The read-only user
+     *                        and the SQL validator still protect the data.
+     */
     @Bean
-    public HikariDataSource dataSource(DbSettings settings) {
-        return create(settings);
+    public HikariDataSource dataSource(DbSettings settings,
+                                       @Value("${querymitra.db.read-only-session:true}") boolean readOnlySession) {
+        return create(settings, readOnlySession);
     }
 
     /** Static so tests can build a pool without starting Spring. */
     public static HikariDataSource create(DbSettings s) {
+        return create(s, true);
+    }
+
+    public static HikariDataSource create(DbSettings s, boolean readOnlySession) {
         HikariConfig config = new HikariConfig();
         config.setPoolName("querymitra-mysql");
         config.setJdbcUrl("jdbc:mysql://%s:%d/%s".formatted(s.host(), s.port(), s.name()));
@@ -24,7 +35,8 @@ public class DataSourceConfig {
         config.setPassword(s.password());
 
         // Extra safety on top of the read-only user: the driver marks every connection read-only.
-        config.setReadOnly(true);
+        // TiDB refuses this (DB_READ_ONLY_SESSION=false), so it can be turned off there.
+        config.setReadOnly(readOnlySession);
         config.setMaximumPoolSize(5);
         config.setConnectionTimeout(s.connectTimeoutMs() + 1000L);
         // Don't connect while the pool is created. StartupCheck connects and explains any error.

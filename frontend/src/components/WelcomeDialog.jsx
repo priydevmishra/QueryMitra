@@ -13,7 +13,7 @@ const SAMPLE_QUESTIONS = [
   'How many visits came from each traffic source?',
 ]
 
-export default function WelcomeDialog({ status, schema, onClose, onTry }) {
+export default function WelcomeDialog({ status, schema, demo, onClose, onTry }) {
   const isSample = status?.database === 'shop'
 
   useEffect(() => {
@@ -44,6 +44,13 @@ export default function WelcomeDialog({ status, schema, onClose, onTry }) {
           <p className="rounded-md border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-orange-200">
             You are trying it on <b>sample data</b>: a made-up online store. None of the customers, orders or payments
             are real.
+          </p>
+        )}
+
+        {demo?.enabled && (
+          <p className="rounded-md border border-neutral-700 bg-neutral-800/60 px-3 py-2 text-neutral-300">
+            This is a <b>public demo</b>. Each visitor can ask {demo.questionsPerClient} questions in 24 hours, and
+            answering a clarifying question counts as one. Questions are not saved here.
           </p>
         )}
 

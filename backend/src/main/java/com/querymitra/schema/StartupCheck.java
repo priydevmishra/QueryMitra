@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -76,7 +77,7 @@ public class StartupCheck implements ApplicationRunner {
         JdbcClient jdbc = JdbcClient.create(dataSource);
         List<String> grants = jdbc.sql("SHOW GRANTS FOR CURRENT_USER()").query(String.class).list();
         String currentRole = jdbc.sql("SELECT CURRENT_ROLE()").query(String.class).single();
-        String mandatoryRoles = jdbc.sql("SELECT @@mandatory_roles").query(String.class).single();
+        String mandatoryRoles = mandatoryRoles(jdbc);
 
         List<String> problems = GrantsChecker.findProblems(grants, settings.name(), currentRole, mandatoryRoles);
         if (!problems.isEmpty()) {
@@ -85,6 +86,24 @@ public class StartupCheck implements ApplicationRunner {
                             + String.join("\n  - ", problems),
                     "Connect as a user that has only SELECT and SHOW VIEW on `" + settings.name() + "`. "
                             + "The README shows the exact CREATE USER and GRANT commands.");
+        }
+    }
+
+    /** Server error "Unknown system variable". */
+    private static final int UNKNOWN_SYSTEM_VARIABLE = 1193;
+
+    /**
+     * Roles the server gives every user. Some MySQL-compatible servers, like TiDB, don't have
+     * this feature at all, so for them there are none.
+     */
+    private static String mandatoryRoles(JdbcClient jdbc) {
+        try {
+            return jdbc.sql("SELECT @@mandatory_roles").query(String.class).single();
+        } catch (DataAccessException e) {
+            if (e.getMostSpecificCause() instanceof SQLException sql && sql.getErrorCode() == UNKNOWN_SYSTEM_VARIABLE) {
+                return "";
+            }
+            throw e;
         }
     }
 

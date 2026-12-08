@@ -1,0 +1,62 @@
+# Render Blueprint for the QueryMitra API (public demo). See docs/DEPLOY.md.
+# Values marked "sync: false" are secrets or depend on your accounts: Render asks for them
+# when you create the Blueprint. They are never stored in git.
+services:
+  - type: web
+    name: querymitra-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    envVars:
+      # Listen on all interfaces inside Render's container. Render gives the port in PORT.
+      - key: SERVER_ADDRESS
+        value: 0.0.0.0
+      # The free plan has 512 MB of memory; let Java use most of it.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=75
+      # Public demo: 10 questions per visitor per 24 hours, 200 for everyone, no shared history.
+      - key: QM_DEMO_MODE
+        value: "true"
+      - key: QM_DEMO_QUESTIONS_PER_CLIENT
+        value: "10"
+      - key: QM_DEMO_QUESTIONS_PER_DAY
+        value: "200"
+      # Render puts the visitor's real IP in this header and overwrites any copy the visitor sends.
+      - key: QM_CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      # The service's own name, like querymitra-api.onrender.com
+      - key: QM_ALLOWED_HOSTS
+        sync: false
+      # The Vercel site, like https://querymitra.vercel.app
+      - key: QM_ALLOWED_ORIGINS
+        sync: false
+      # TiDB Cloud (MySQL compatible). Use the read-only user, never root.
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_NAME
+        value: shop
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSL_MODE
+        value: VERIFY_IDENTITY
+      # TiDB refuses "SET SESSION TRANSACTION READ ONLY". The read-only user still protects the data.
+      - key: DB_READ_ONLY_SESSION
+        value: "false"
+      # AI model (OpenAI-compatible API)
+      - key: XAI_API_KEY
+        sync: false
+      - key: XAI_BASE_URL
+        sync: false
+      - key: QM_SQL_MODEL
+        sync: false
+      - key: QM_CHART_MODEL
+        sync: false
+      - key: QM_MAX_TOKENS
+        value: "8000"
+      - key: QM_GLOSSARY_FILE
+        value: glossary.txt

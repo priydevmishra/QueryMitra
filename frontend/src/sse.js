@@ -1,6 +1,8 @@
 // Reads a Server-Sent Events stream from a POST request.
 // (The browser's EventSource only supports GET, and our question goes in a POST body.)
 
+import { apiHeaders, apiUrl } from './api.js'
+
 /** Turns one SSE block ("event: step\ndata: {...}") into { name, data }. */
 export function parseEvent(block) {
   let name = 'message'
@@ -13,11 +15,11 @@ export function parseEvent(block) {
   return { name, data: JSON.parse(dataLines.join('\n')) }
 }
 
-/** POSTs JSON and calls onEvent for every event in the response stream. */
-export async function postEvents(url, body, onEvent, signal) {
-  const response = await fetch(url, {
+/** POSTs JSON to an API path and calls onEvent for every event in the response stream. */
+export async function postEvents(path, body, onEvent, signal) {
+  const response = await fetch(apiUrl(path), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    headers: apiHeaders({ 'Content-Type': 'application/json', Accept: 'text/event-stream' }),
     body: JSON.stringify(body),
     signal,
   })

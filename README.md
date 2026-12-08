@@ -6,6 +6,9 @@ QueryMitra runs on your own computer. Nothing is hosted: there is no account and
 result rows never leave your computer. Only the question and the structure of your tables go to the AI model
 (see [Privacy](#privacy)).
 
+To let others try it, you can also put a limited **public demo** on the sample data online
+(TiDB Cloud + Render + Vercel): see [Deploy a public demo](#deploy-a-public-demo).
+
 ```text
 You:        "Which 5 cities had the most revenue last month?"
 QueryMitra: reads the schema -> writes SQL -> checks it -> verifies the logic -> runs it read-only -> draws a chart
@@ -41,6 +44,7 @@ the browser:
 - [Connect your own database](#connect-your-own-database)
 - [Glossary](#glossary)
 - [Using the app](#using-the-app)
+- [Deploy a public demo](#deploy-a-public-demo)
 - [All settings](#all-settings)
 - [Privacy](#privacy)
 - [Security](#security)
@@ -191,6 +195,7 @@ QueryMitra works with any OpenAI-compatible chat API. Set these lines in `.env`:
 | xAI (default) | `https://api.x.ai/v1` | `grok-4.7` | `grok-4.3` |
 | OpenRouter | `https://openrouter.ai/api/v1` | `x-ai/grok-4.7` | `x-ai/grok-4.3` |
 | Ollama on your computer | `http://host.docker.internal:11434/v1` | a model you pulled | a model you pulled |
+| AWS Bedrock (Mantle API key) | `https://bedrock-mantle.us-west-2.api.aws/openai/v1` | `xai.grok-4.3` | `xai.grok-4.3` |
 
 - `XAI_API_KEY` is the key for whichever provider you use. For Ollama, which needs no key, put any text
   (it must not be empty).
@@ -283,6 +288,26 @@ mistake in the file stops startup with the line number.
 - **History:** your last 50 questions with their SQL and outcome, and "Ask again".
 - **Glossary:** the terms from your glossary file.
 
+## Deploy a public demo
+
+QueryMitra is built for your own computer, but you can put a **public demo on the sample data** online so
+people can try it without installing anything. The full step-by-step guide is in
+[docs/DEPLOY.md](docs/DEPLOY.md):
+
+- **TiDB Cloud** (free, MySQL compatible) holds the sample database.
+- **Render** runs the API from `backend/Dockerfile`, set up by [`render.yaml`](render.yaml).
+- **Vercel** serves the UI from `frontend/` (optional: the Render service serves the UI too).
+
+`QM_DEMO_MODE=true` turns on the protections a public server needs:
+
+- each visitor can ask **10 questions per 24 hours**, counted per IP address and per browser
+- all visitors together can ask **200 per 24 hours**, a hard ceiling on the AI bill
+- history is not saved or shown, so visitors never see each other's questions
+- the status bar hides the database host and user
+
+Only the exact UI address in `QM_ALLOWED_ORIGINS` may call the API (no open CORS). Never deploy a public demo
+on a real company database, and keep a spending limit at your AI provider.
+
 ## All settings
 
 All settings are in `.env` (see `.env.example` for comments).
@@ -296,6 +321,7 @@ All settings are in `.env` (see `.env.example` for comments).
 | `DB_CONNECT_TIMEOUT_MS` | `5000` | How long to wait for a connection |
 | `DB_QUERY_TIMEOUT_SECONDS` | `15` | The longest a query may run |
 | `DB_MAX_ROWS` | `1000` | The most rows an answer may have |
+| `DB_READ_ONLY_SESSION` | `true` | Also ask the server for read-only transactions; `false` for TiDB |
 | `XAI_API_KEY` | | API key of your model provider |
 | `XAI_BASE_URL` | `https://api.x.ai/v1` | Address of the OpenAI-compatible API |
 | `QM_SQL_MODEL` | `grok-4.7` | Model for the SQL Writer and Verifier |
@@ -307,6 +333,7 @@ All settings are in `.env` (see `.env.example` for comments).
 | `QM_GLOSSARY_FILE` | empty | Your glossary file |
 | `QM_HISTORY_DIR` | `./data` | Folder for the history file |
 | `SAMPLE_ROOT_PASSWORD`, `SAMPLE_RO_PASSWORD` | | Passwords for the sample database |
+| `QM_DEMO_MODE`, `QM_DEMO_QUESTIONS_PER_CLIENT`, `QM_DEMO_QUESTIONS_PER_DAY`, `QM_CLIENT_IP_HEADER`, `QM_ALLOWED_HOSTS`, `QM_ALLOWED_ORIGINS` | | Public deployment only, see [docs/DEPLOY.md](docs/DEPLOY.md#settings-reference) |
 
 ## Privacy
 
@@ -375,7 +402,7 @@ wrote. Model output varies, so run it more than once before trusting a number.
 - The schema is read at startup; restart after schema changes.
 - With very large schemas only the tables that look relevant are sent, and that can miss one. Name the table in
   your question if that happens.
-- No login and one user. Not meant for a public server.
+- No login. On a public server, use demo mode (question limits, no history); see [docs/DEPLOY.md](docs/DEPLOY.md).
 - Each question costs money.
 
 ## Run the tests

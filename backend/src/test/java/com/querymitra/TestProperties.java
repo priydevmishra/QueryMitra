@@ -45,6 +45,10 @@ public final class TestProperties {
         registry.add("querymitra.ai.max-tokens", () -> "8000");
         registry.add("querymitra.ai.native-structured-output", () -> "true");
         registry.add("querymitra.history-dir", () -> HISTORY_DIR.toString());
+        // Not the public demo, and only the local hosts, whatever your .env says.
+        registry.add("querymitra.demo.enabled", () -> "false");
+        registry.add("querymitra.allowed-hosts", () -> "localhost:8080,127.0.0.1:8080");
+        registry.add("querymitra.allowed-origins", () -> "");
         registry.add("querymitra.glossary-file", () -> "src/test/resources/test-glossary.txt");
     }
 }

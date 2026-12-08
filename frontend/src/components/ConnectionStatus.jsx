@@ -15,10 +15,15 @@ export default function ConnectionStatus({ status, error }) {
       <span className="flex items-center gap-2">
         <span className="h-1.5 w-1.5 rounded-full bg-orange-500" aria-hidden="true" />
         <span className="font-medium text-neutral-200">{status.database}</span>
-        <span>on {status.host}:{status.port}</span>
+        {/* The public demo hides where the database is. */}
+        {status.host && (
+          <span>
+            on {status.host}:{status.port}
+          </span>
+        )}
       </span>
       <span className="text-neutral-600">·</span>
-      <span>{status.user} (read-only)</span>
+      <span>{status.user ? `${status.user} (read-only)` : 'read-only user'}</span>
       <span className="text-neutral-600">·</span>
       <span>{status.tableCount} tables</span>
       <span className="text-neutral-600">·</span>
